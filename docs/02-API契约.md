@@ -175,3 +175,25 @@ data: {"type":"done","messageId":"0829...","sessionId":"fbcd..."}
 ```
 
 `status ∈ created | pending | paid | closed | refunded`
+
+---
+
+## D 版前端新增接口（2026-12-09）
+
+> 说明：本文件第 1～3 节（对话 / 心情 / 用户）是 PRD V1.2 到达前的旧骨架契约，已随「以人为核心」改版作废，代码不再提供这些路由。当前实际契约见 `docs/01-架构说明.md`、`docs/04-骨架与PRD差距及改造计划.md` 与本节。支付契约以支付会话维护的 `docs/03-支付模块接入边界.md` 为准。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/items?filter=all\|personal\|work&status=pending…&undated=1` | 事项列表，按日期与时刻升序；`undated` 不参与首页日历 |
+| GET | `/api/items/:id` | 事项详情：`{ item, person, tone, sourceMemory }` |
+| PATCH | `/api/items/:id` | 编辑：`title / date / time / allDay / personId / scope / note / tone / undated / status` |
+| GET | `/api/backlog` | 待安排（`undated && pending`） |
+| GET | `/api/search?q=&kind=all\|person\|item\|memory\|material` | 全局搜索，分组返回并带 counts |
+| GET | `/api/review/memories` | 记忆审核：`pending / handled / counts` |
+| POST | `/api/review/memories/:id/confirm` | 补充信息（置 `confirmed=true`） |
+| POST | `/api/review/memories/:id/dismiss` | 暂不录入（从待确认移除） |
+| GET | `/api/imports` | 导入记录 |
+| GET | `/api/settings` | 提醒、展示、配色、表达偏好 |
+| PATCH | `/api/settings` | 同上，局部更新 |
+
+配色判定（`tone`）规则：单卡 `tone` → `settings.cardPolicy === 'uniform'` 时统一 `default` → `scope === 'work'` → 标题/理由关键词（生日/纪念/礼物 → `birthday`；问候/关心/打电话 → `care`）→ 回退 `default`。前后端必须同规则（`apps/server/src/modules/items/routes.ts` 与 `apps/web/src/utils/itemTone.ts`）。
