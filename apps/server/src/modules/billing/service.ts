@@ -155,12 +155,40 @@ function nextOutTradeNo(): string {
   return `ZX${stamp}${Math.floor(Math.random() * 9000 + 1000)}`;
 }
 
+/**
+ * 生成/刷新真实渠道的支付参数。
+ * 每次调用都会用**当前**的运行时公网地址重新签发表单，
+ * 因此隧道域名轮换后，复用中的订单也能拿到正确的 notify_url。
+ */
+function refreshPayParams(order: Order): void {
+  const expireAt = Date.now() + ORDER_TTL_MINUTES * 60 * 1000;
+  const pay = createPayment({
+    outTradeNo: order.outTradeNo,
+    amountCents: order.amountCents,
+    subject: order.productName,
+    expireAt,
+  });
+  order.payParams = {
+    formHtml: pay.formHtml,
+    outTradeNo: pay.outTradeNo,
+    amountYuan: pay.amountYuan,
+    tip: '提交后跳转支付宝完成付款；到账后本页会显示权益已开通',
+  };
+}
+
 /** 同一商品只保留一个待付订单，重复点击不重复下单 */
 export function createOrReuseOrder(): Order {
   const pending = db.orders.find(
     (order) => order.productId === PRODUCT.id && (order.status === 'CREATED' || order.status === 'WAITING'),
   );
-  if (pending) return pending;
+  // 复用待付订单时**重新生成支付表单**：
+  // 表单里的 notify_url 是建单那一刻固化的，若隧道域名变了（免费隧道会轮换），
+  // 复用旧表单会把回调打到失效地址，订单永远收不到权益。
+  // 重新生成即可让回调地址跟随当前运行时域名，无需人工重建订单。
+  if (pending) {
+    refreshPayParams(pending);
+    return pending;
+  }
 
   const order: Order = {
     id: randomUUID(),
@@ -177,19 +205,7 @@ export function createOrReuseOrder(): Order {
 
   if (order.provider === 'alipay') {
     // 真实渠道：生成页面跳转表单，浏览器渲染并提交后进入支付宝收银台
-    const expireAt = Date.now() + ORDER_TTL_MINUTES * 60 * 1000;
-    const pay = createPayment({
-      outTradeNo: order.outTradeNo,
-      amountCents: order.amountCents,
-      subject: order.productName,
-      expireAt,
-    });
-    order.payParams = {
-      formHtml: pay.formHtml,
-      outTradeNo: pay.outTradeNo,
-      amountYuan: pay.amountYuan,
-      tip: '提交后跳转支付宝完成付款；到账后本页会显示权益已开通',
-    };
+    refreshPayParams(order);
   } else {
     order.payParams = {
       mock: true,

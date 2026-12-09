@@ -58,3 +58,5 @@ deliverables/
 .current-url.txt
 .tunnel3.log
 .tunnel3.err
+.public-url.txt
+.public-tunnel.log

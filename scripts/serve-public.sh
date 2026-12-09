@@ -46,6 +46,9 @@ nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ServerAliveCo
 for i in $(seq 1 20); do
   URL=$(grep -oE 'https://[a-z0-9]+\.app\.lhr\.life' "$LOG" 2>/dev/null | tail -1)
   if [ -n "$URL" ]; then
+    # 写入运行时地址文件：服务端每次建单都读它拼 notify_url，
+    # 域名轮换后回调地址自动跟随，无需改 .env、也无需重建订单。
+    printf '%s' "$URL" > "$(dirname "$0")/../.public-url.txt"
     printf '\n  作品访问地址（此刻可用）: %s\n' "$URL"
     printf '  自检                    : %s\n' "$(curl -s -o /dev/null -w '%{http_code}' -m 25 "${URL}/api/health" 2>/dev/null)"
     printf '\n  ! 免费隧道会轮换域名，失效时重新运行本脚本拿新地址。\n'

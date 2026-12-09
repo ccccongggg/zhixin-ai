@@ -20,6 +20,8 @@
  * 金额约定：内部一律整数「分」，出站转「元」字符串两位小数，入站转回分再比。禁止浮点比较。
  */
 import { createPrivateKey } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { AlipaySdk } from 'alipay-sdk';
 
 /* ---------------- 配置读取 ---------------- */
@@ -96,6 +98,39 @@ function readEnv(key: string): string | undefined {
 }
 
 /**
+ * 运行时公网地址。
+ *
+ * 为什么要它：免费隧道（trycloudflare / localhost.run）的域名每次重建都会变，
+ * 而 `notify_url` 是在**建单时固化进支付表单**的 —— 域名一变，付款通知就打到失效地址，
+ * 订单永远收不到权益。
+ *
+ * 解法：隧道启动脚本把当前公网域名写进 `RUNTIME_PUBLIC_URL_FILE`（默认 `.public-url.txt`），
+ * 服务端在**每次建单时**读它来拼 notify_url / return_url。
+ * 这样域名轮换、重启、换隧道都无需人工干预，回调地址自动跟随。
+ *
+ * 优先级：运行时文件 > 环境变量。文件不存在时退回 .env 的静态配置。
+ */
+function readRuntimePublicUrl(): string | undefined {
+  const file = process.env.RUNTIME_PUBLIC_URL_FILE?.trim() || '.public-url.txt';
+  const candidates = [
+    file,
+    join(process.cwd(), file),
+    join(process.cwd(), '..', file),
+    join(process.cwd(), '..', '..', file),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (!existsSync(candidate)) continue;
+      const url = readFileSync(candidate, 'utf8').trim().replace(/\/+$/, '');
+      if (/^https?:\/\/[a-z0-9.-]+$/i.test(url)) return url;
+    } catch {
+      // 读不到就试下一个候选路径
+    }
+  }
+  return undefined;
+}
+
+/**
  * 读取运行时支付配置；返回 null 表示该渠道未开通。
  *
  * 测试密钥优先：`ALIPAY_TEST_PRIVATE_KEY` / `ALIPAY_TEST_PUBLIC_KEY` 存在时覆盖沙箱密钥。
@@ -126,8 +161,15 @@ export function getAlipayConfig(): AlipayChannelConfig | null {
     gateway,
     sellerId: readEnv(sandbox ? 'ALIPAY_SANDBOX_SELLER_ID' : 'ALIPAY_SELLER_ID'),
     sellerEmail: readEnv(sandbox ? 'ALIPAY_SANDBOX_SELLER_EMAIL' : 'ALIPAY_SELLER_EMAIL'),
-    notifyUrl: readEnv('ALIPAY_NOTIFY_URL'),
-    returnUrl: readEnv('ALIPAY_RETURN_URL'),
+    // 运行时公网地址优先：域名轮换后回调自动跟随，无需改 .env
+    notifyUrl: (() => {
+      const base = readRuntimePublicUrl();
+      return base ? `${base}/api/billing/notify` : readEnv('ALIPAY_NOTIFY_URL');
+    })(),
+    returnUrl: (() => {
+      const base = readRuntimePublicUrl();
+      return base ? `${base}/me` : readEnv('ALIPAY_RETURN_URL');
+    })(),
     productCode: readEnv('ALIPAY_PRODUCT_CODE') ?? 'FAST_INSTANT_TRADE_PAY',
     sandbox,
   };
