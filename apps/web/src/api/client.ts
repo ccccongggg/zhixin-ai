@@ -1,13 +1,20 @@
 import type {
+  Account,
+  AgentQuota,
+  AgentStreamEvent,
+  AgentTaskResult,
+  AgentUndoResult,
   ApiResult,
-  ChatStreamEvent,
-  CreateOrderRequest,
-  HealthPayload,
-  MoodEntry,
-  MoodKey,
+  BillingSummary,
+  HomePayload,
+  HomeQuery,
   Order,
-  Plan,
-  UserProfile,
+  Person,
+  PersonDetail,
+  RefundRequest,
+  RelationsPayload,
+  Scope,
+  ScopeFilter,
 } from '@zhixin/shared';
 
 export class ApiError extends Error {
@@ -23,14 +30,19 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  /** 无 body 的请求（如 POST /billing/orders）不能带 JSON content-type，
+   *  Fastify 会以 FST_ERR_CTP_EMPTY_JSON_BODY 直接 400。 */
+  const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+  if (init?.body !== undefined) headers['Content-Type'] = 'application/json';
+
   let response: Response;
   try {
     response = await fetch(path, {
       ...init,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
     });
   } catch {
-    throw new ApiError('NETWORK_ERROR', '网络连接失败，请确认后端服务已启动');
+    throw new ApiError('NETWORK_ERROR', '网络连接失败，请确认后端已启动');
   }
 
   let payload: ApiResult<T> | null = null;
@@ -51,61 +63,109 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  health: () => request<HealthPayload>('/api/health'),
+  health: () => request<{ ai: string; billingProvider: string; version: string }>('/api/health'),
 
-  me: () => request<UserProfile>('/api/me'),
+  account: () => request<Account>('/api/account'),
 
-  plans: () => request<Plan[]>('/api/payment/plans'),
+  relations: () => request<RelationsPayload>('/api/relations'),
 
-  createOrder: (input: CreateOrderRequest) =>
-    request<Order>('/api/payment/orders', {
+  persons: (scope?: Scope, q?: string) => {
+    const params = new URLSearchParams();
+    if (scope) params.set('scope', scope);
+    if (q) params.set('q', q);
+    const query = params.toString();
+    return request<Person[]>(`/api/persons${query ? `?${query}` : ''}`);
+  },
+
+  person: (id: string) => request<PersonDetail>(`/api/persons/${id}`),
+
+  pendingMemories: () =>
+    request<(import('@zhixin/shared').Memory & { personName: string })[]>('/api/memories/pending'),
+
+  materials: () => request<import('@zhixin/shared').Material[]>('/api/materials'),
+
+  patchPerson: (id: string, body: { attention?: 'normal' | 'quiet'; primaryCircle?: string }) =>
+    request<Person>(`/api/persons/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  home: (query: HomeQuery) => {
+    const params = new URLSearchParams({
+      layout: query.layout,
+      scale: query.scale,
+      filter: query.filter,
+      anchor: query.anchor,
+    });
+    return request<HomePayload>(`/api/home?${params.toString()}`);
+  },
+
+  setItemStatus: (id: string, status: 'pending' | 'done' | 'ignored' | 'cancelled') =>
+    request<unknown>(`/api/items/${id}/status`, {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ status }),
     }),
 
-  getOrder: (outTradeNo: string) =>
-    request<Order>(`/api/payment/orders/${encodeURIComponent(outTradeNo)}`),
+  agentQuota: () => request<AgentQuota>('/api/agent/quota'),
+  undoAgentTask: (taskId: string) =>
+    request<AgentUndoResult>(`/api/agent/tasks/${taskId}/undo`, { method: 'POST' }),
+
+  billingSummary: () => request<BillingSummary>('/api/billing/summary'),
+
+  createOrder: () => request<Order>('/api/billing/orders', { method: 'POST' }),
+
+  getOrder: (outTradeNo: string) => request<Order>(`/api/billing/orders/${outTradeNo}`),
 
   mockPay: (outTradeNo: string) =>
-    request<Order>('/api/payment/mock/pay', {
+    request<Order>('/api/billing/mock/pay', {
       method: 'POST',
       body: JSON.stringify({ outTradeNo }),
     }),
 
-  todayMood: () => request<MoodEntry | null>('/api/mood/today'),
-
-  recentMoods: () => request<MoodEntry[]>('/api/mood/recent'),
-
-  saveMood: (mood: MoodKey, note?: string) =>
-    request<MoodEntry>('/api/mood', {
+  requestRefund: (orderId: string, reason: string) =>
+    request<RefundRequest>('/api/billing/refund-requests', {
       method: 'POST',
-      body: JSON.stringify({ mood, note }),
+      body: JSON.stringify({ orderId, reason }),
     }),
 };
 
-export interface StreamHandlers {
-  onStart: (sessionId: string, messageId: string) => void;
+/** 筛选器的类型守卫，供视图层使用 */
+export function toFilter(value: string): ScopeFilter {
+  return value === 'personal' || value === 'work' ? value : 'all';
+}
+
+export interface AgentStreamHandlers {
+  onStart: () => void;
   onDelta: (text: string) => void;
-  onDone: () => void;
+  onResult: (result: AgentTaskResult) => void;
   onError: (message: string) => void;
 }
 
-/** POST + SSE：EventSource 不支持 POST，这里手工解析事件流 */
-export async function streamChat(
-  payload: { sessionId?: string; content: string },
-  handlers: StreamHandlers,
+export async function streamAgent(
+  payload: { content: string; idempotencyKey: string; personId?: string; scope?: Scope },
+  handlers: AgentStreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const response = await fetch('/api/chat/stream', {
+  const response = await fetch('/api/agent/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal,
   });
 
-  if (!response.ok || !response.body) {
-    throw new ApiError('STREAM_FAILED', `对话服务异常（${response.status}）`, response.status);
+  if (!response.ok) {
+    let message = `整理失败（${response.status}）`;
+    let code = 'AGENT_REJECTED';
+    try {
+      const body = (await response.json()) as ApiResult<unknown>;
+      if (!body.ok) {
+        message = body.error.message;
+        code = body.error.code;
+      }
+    } catch {
+      // 非 JSON 响应
+    }
+    throw new ApiError(code, message, response.status);
   }
+
+  if (!response.body) throw new ApiError('STREAM_FAILED', '服务未返回流式响应');
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -120,19 +180,19 @@ export async function streamChat(
     buffer = frames.pop() ?? '';
 
     for (const frame of frames) {
-      const line = frame.split('\n').find((item) => item.startsWith('data:'));
+      const line = frame.split('\n').find((entry) => entry.startsWith('data:'));
       if (!line) continue;
 
-      let event: ChatStreamEvent;
+      let event: AgentStreamEvent;
       try {
-        event = JSON.parse(line.slice(5).trim()) as ChatStreamEvent;
+        event = JSON.parse(line.slice(5).trim()) as AgentStreamEvent;
       } catch {
         continue;
       }
 
-      if (event.type === 'start') handlers.onStart(event.sessionId, event.messageId);
+      if (event.type === 'start') handlers.onStart();
       else if (event.type === 'delta') handlers.onDelta(event.text);
-      else if (event.type === 'done') handlers.onDone();
+      else if (event.type === 'result') handlers.onResult(event.result);
       else if (event.type === 'error') handlers.onError(event.message);
     }
   }

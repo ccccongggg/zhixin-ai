@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgentSheet from './components/AgentSheet.vue';
 import TabBar from './components/TabBar.vue';
 </script>
 
@@ -13,6 +14,7 @@ import TabBar from './components/TabBar.vue';
         </router-view>
       </main>
       <TabBar />
+      <AgentSheet />
     </div>
   </div>
 </template>

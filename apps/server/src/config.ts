@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import type { PaymentProviderId } from '@zhixin/shared';
 
 function num(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
@@ -8,7 +7,7 @@ function num(value: string | undefined, fallback: number): number {
 
 export const config = {
   env: process.env.NODE_ENV ?? 'development',
-  version: '0.1.0',
+  version: '0.2.0-prd-v1.2',
   host: process.env.HOST ?? '127.0.0.1',
   port: num(process.env.PORT, 8790),
   ai: {
@@ -17,8 +16,9 @@ export const config = {
     model: process.env.AI_MODEL?.trim() || 'deepseek-chat',
     timeoutMs: num(process.env.AI_TIMEOUT_MS, 30_000),
   },
-  payment: {
-    provider: (process.env.PAYMENT_PROVIDER?.trim() || 'mock') as PaymentProviderId,
+  billing: {
+    /** mock 为骨架默认；alipay 由支付会话接入 Vibe Pay 后启用 */
+    provider: (process.env.BILLING_PROVIDER?.trim() || 'mock') as 'mock' | 'alipay',
   },
 } as const;
 

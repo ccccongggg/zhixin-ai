@@ -2,11 +2,12 @@ import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import { API_PREFIX } from '@zhixin/shared';
 import { fail } from './lib/http';
-import { chatRoutes } from './modules/chat/routes';
+import { accountRoutes } from './modules/account/routes';
+import { agentRoutes } from './modules/agent/routes';
+import { billingRoutes } from './modules/billing/routes';
 import { healthRoutes } from './modules/health/routes';
-import { moodRoutes } from './modules/mood/routes';
-import { paymentRoutes } from './modules/payment/routes';
-import { userRoutes } from './modules/user/routes';
+import { homeRoutes } from './modules/home/routes';
+import { relationsRoutes } from './modules/relations/routes';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -14,9 +15,21 @@ export async function buildApp(): Promise<FastifyInstance> {
     bodyLimit: 1024 * 1024,
   });
 
-  await app.register(cors, {
-    origin: true,
-    credentials: true,
+  await app.register(cors, { origin: true, credentials: true });
+
+  /** 骨架期的下单/支付等 POST 无需请求体；默认解析器遇到「声明 JSON 但 body 为空」会直接 400，
+   *  这里放宽为 `{}`，让无体 POST 与命令行调试都能正常工作。 */
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => {
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (text.length === 0) {
+      done(null, {});
+      return;
+    }
+    try {
+      done(null, JSON.parse(text) as unknown);
+    } catch (error) {
+      done(error as Error);
+    }
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -35,10 +48,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(healthRoutes, { prefix: API_PREFIX });
-  await app.register(chatRoutes, { prefix: API_PREFIX });
-  await app.register(moodRoutes, { prefix: API_PREFIX });
-  await app.register(userRoutes, { prefix: API_PREFIX });
-  await app.register(paymentRoutes, { prefix: API_PREFIX });
+  await app.register(accountRoutes, { prefix: API_PREFIX });
+  await app.register(relationsRoutes, { prefix: API_PREFIX });
+  await app.register(homeRoutes, { prefix: API_PREFIX });
+  await app.register(agentRoutes, { prefix: API_PREFIX });
+  await app.register(billingRoutes, { prefix: API_PREFIX });
 
   return app;
 }
