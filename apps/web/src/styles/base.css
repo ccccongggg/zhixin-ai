@@ -17,11 +17,15 @@ body {
   font-family: var(--font-sans);
   color: var(--ink);
   background:
-    radial-gradient(1200px 600px at 12% -10%, #fdf3e7 0%, transparent 60%),
-    radial-gradient(900px 500px at 100% 100%, #eef3f0 0%, transparent 55%),
+    radial-gradient(1100px 520px at 8% -8%, #fbf3e6 0%, transparent 62%),
+    radial-gradient(900px 520px at 100% 102%, #e9efe9 0%, transparent 58%),
     var(--bg-deep);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+body.sheet-open {
+  overscroll-behavior: none;
 }
 
 button,
@@ -63,14 +67,14 @@ a {
 
 @media (min-width: 720px) {
   .stage {
-    padding: 28px 16px;
+    padding: 26px 16px;
     align-items: center;
   }
 
   .phone {
-    min-height: min(900px, calc(100dvh - 56px));
-    height: min(900px, calc(100dvh - 56px));
-    border-radius: 30px;
+    min-height: min(920px, calc(100dvh - 52px));
+    height: min(920px, calc(100dvh - 52px));
+    border-radius: 32px;
     box-shadow: var(--shadow-2);
     border: 1px solid rgba(255, 255, 255, 0.7);
     overflow: hidden;
@@ -83,15 +87,16 @@ a {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
 }
 
-/* ---------- 通用 ---------- */
+/* ---------- 页面 ---------- */
 .page {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 22px 20px calc(var(--tab-h) + 18px);
+  padding: 20px 18px calc(var(--tab-h) + 16px);
 }
 
 .page-scroll {
@@ -113,27 +118,27 @@ a {
 }
 
 .eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.16em;
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 0 6px;
+  margin: 0 0 5px;
 }
 
 .title {
   font-family: var(--font-serif);
-  font-size: 26px;
-  line-height: 1.3;
+  font-size: 25px;
+  line-height: 1.28;
   font-weight: 600;
   letter-spacing: 0.01em;
   margin: 0;
 }
 
 .subtitle {
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.7;
   color: var(--muted);
-  margin: 8px 0 0;
+  margin: 7px 0 0;
 }
 
 .card {
@@ -143,17 +148,18 @@ a {
   box-shadow: var(--shadow-1);
 }
 
+/* ---------- 控件 ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 20px;
+  gap: 7px;
+  height: 42px;
+  padding: 0 18px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
-  transition: transform 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+  transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
 }
 
 .btn:active {
@@ -162,11 +168,11 @@ a {
 
 .btn-primary {
   background: var(--accent);
-  color: #fff9f4;
+  color: #fff8f4;
 }
 
 .btn-primary:hover {
-  background: #b5643a;
+  background: #96482f;
 }
 
 .btn-ghost {
@@ -176,18 +182,18 @@ a {
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
   background: var(--surface-2);
   color: var(--muted);
   border: 1px solid var(--line);
@@ -197,7 +203,43 @@ a {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--sage);
+  background: var(--c-hobby);
+}
+
+/* 分段控件 */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.seg button {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  transition: background 0.16s ease, color 0.16s ease;
+  white-space: nowrap;
+}
+
+.seg button.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(35, 32, 28, 0.06);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
 }
 
 .fade-enter-active,

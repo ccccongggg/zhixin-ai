@@ -1,38 +1,44 @@
 :root {
-  /* 底色：暖米白，避免纯白的冰冷感 */
-  --bg: #fbf7f2;
-  --bg-deep: #f2e9de;
-  --surface: #ffffff;
-  --surface-2: #f8f2ea;
-  --line: #ece2d6;
-  --line-strong: #ddcfbf;
+  /* 纸与墨 */
+  --bg: #f6f2ec;
+  --bg-deep: #ece5da;
+  --surface: #fffdfa;
+  --surface-2: #f7f2e9;
+  --line: #e8dfd3;
+  --line-strong: #d8cbba;
 
-  /* 文字 */
-  --ink: #2e2a26;
-  --ink-2: #554d45;
-  --muted: #8b8075;
+  --ink: #23201c;
+  --ink-2: #4f4740;
+  --muted: #857a6e;
 
-  /* 主色：陶土橙，克制、不刺激 */
-  --accent: #c4703f;
-  --accent-ink: #8c4a22;
-  --accent-soft: #f7e7da;
+  /* 主色：陶土红，克制 */
+  --accent: #a8543a;
+  --accent-ink: #8a3f2a;
+  --accent-soft: #f6e4db;
 
-  /* 辅助色 */
-  --sage: #6f918a;
-  --sage-soft: #e6efec;
-  --rose-soft: #f6e2df;
-  --sand-soft: #f3e8d6;
-  --cool-soft: #e4ebf2;
-  --ink-soft: #e9e6e2;
+  /* 生活圈六区 */
+  --c-family: #c0705f;
+  --c-family-soft: #f6e1dc;
+  --c-friend: #c99552;
+  --c-friend-soft: #f7ead8;
+  --c-classmate: #6f8798;
+  --c-classmate-soft: #e4ecf2;
+  --c-hobby: #6e9080;
+  --c-hobby-soft: #e3efe8;
+  --c-life: #a89672;
+  --c-life-soft: #f0e9da;
+  --c-unsorted: #8c857c;
+  --c-unsorted-soft: #ece8e2;
 
-  --shadow-1: 0 1px 2px rgba(46, 42, 38, 0.04), 0 10px 28px -16px rgba(46, 42, 38, 0.24);
-  --shadow-2: 0 24px 48px -24px rgba(70, 52, 38, 0.28);
+  --shadow-1: 0 1px 2px rgba(35, 32, 28, 0.04), 0 8px 24px -18px rgba(35, 32, 28, 0.3);
+  --shadow-2: 0 28px 56px -28px rgba(60, 44, 32, 0.35);
 
-  --radius-lg: 22px;
-  --radius-md: 16px;
-  --radius-sm: 11px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
 
   --tab-h: 62px;
+
   --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system,
     'Segoe UI', sans-serif;
   --font-serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', Georgia, serif;
