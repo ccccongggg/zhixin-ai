@@ -17,7 +17,7 @@ const ORDER_TTL_MINUTES = 120;
 /** PRD 冻结：9.90 元 / 30×24 小时 / 100 次；首注册赠 10 次；无自动续费、有效包不叠加 */
 export const PRODUCT: BillingProduct = {
   id: 'pkg_zhixin_30d',
-  name: '知信AI高级体验包',
+  name: '知心AI高级体验包',
   priceCents: 990,
   durationDays: 30,
   quota: 100,
