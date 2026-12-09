@@ -55,3 +55,6 @@ deliverables/
 .public-tunnel.log
 .public-server.log
 .public-web.log
+.current-url.txt
+.tunnel3.log
+.tunnel3.err
