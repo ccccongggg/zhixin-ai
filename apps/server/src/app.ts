@@ -12,12 +12,29 @@ import { relationsRoutes } from './modules/relations/routes';
 import { reviewRoutes } from './modules/review/routes';
 import { searchRoutes } from './modules/search/routes';
 import { settingsRoutes } from './modules/settings/routes';
+import { flushNow, markDirty, statePath } from './store/persist';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
     bodyLimit: 1024 * 1024,
   });
+
+  /**
+   * 持久化：任何非 GET 请求完成后标记脏数据，由 persist 侧 250ms 防抖合并写盘。
+   * 不逐个路由插桩，避免漏掉新增的写接口。
+   */
+  app.addHook('onResponse', (request, _reply, done) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD') markDirty();
+    done();
+  });
+
+  app.addHook('onClose', (_instance, done) => {
+    flushNow();
+    done();
+  });
+
+  app.log.info({ stateFile: statePath() }, '本地数据文件');
 
   await app.register(cors, { origin: true, credentials: true });
 

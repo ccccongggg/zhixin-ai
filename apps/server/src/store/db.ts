@@ -14,6 +14,7 @@ import type {
   UsageRecord,
 } from '@zhixin/shared';
 import { DEFAULT_SETTINGS } from '@zhixin/shared';
+import { bindSnapshot, readState } from './persist';
 
 /* ---------------- 日期工具（本地时区） ---------------- */
 
@@ -597,6 +598,39 @@ export const db = {
   /** 每次对话任务的变更集，用于「撤销本次变更」 */
   journals: new Map<string, { ops: UndoOp[]; undone: boolean; idempotencyKey?: string }>(),
 };
+
+/* ---------------- 持久化：启动时水合，退出前落盘 ---------------- */
+
+const saved = readState();
+if (saved) {
+  db.people = saved.people;
+  db.memories = saved.memories;
+  db.items = saved.items;
+  db.materials = saved.materials;
+  db.imports = saved.imports;
+  db.settings = { ...DEFAULT_SETTINGS, ...saved.settings };
+  db.orders = saved.orders;
+  db.refunds = saved.refunds;
+  db.usages = saved.usages;
+  db.trial = saved.trial ?? db.trial;
+  db.paid = saved.paid ?? null;
+}
+
+bindSnapshot(() => ({
+  version: 1,
+  savedAt: nowIso(),
+  people: db.people,
+  memories: db.memories,
+  items: db.items,
+  materials: db.materials,
+  imports: db.imports,
+  settings: db.settings,
+  orders: db.orders,
+  refunds: db.refunds,
+  usages: db.usages,
+  trial: db.trial,
+  paid: db.paid,
+}));
 
 /* ---------------- 查询辅助 ---------------- */
 

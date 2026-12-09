@@ -45,3 +45,6 @@ sandbox-pay-new.html
 .playwright-cli/
 /*.png
 /*.yaml
+
+# 本地数据快照（骨架期单文件存储，不入库）
+apps/server/data/
