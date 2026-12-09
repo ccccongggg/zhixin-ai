@@ -1,150 +1,315 @@
 /**
- * 前后端共享契约（单一事实来源）
+ * 知信AI V1.2 —— 前后端共享契约（单一事实来源）
  *
- * 规则：
- * - 只放「类型」与「常量」，不放业务逻辑与运行时依赖。
- * - 支付相关类型由支付会话维护；新增字段只追加，不改名/删旧字段。
+ * 依据《知信AI_PRD_V1.2_功能冻结版》与《支付接入与产品补充技术参考 R1.0》。
+ * 规则：只放类型与常量，不放业务逻辑；新增字段只追加。
  */
 
 export const API_PREFIX = '/api';
 
-/** 心情标签（首页打卡用，PRD 到位后按需替换） */
-export type MoodKey = 'calm' | 'low' | 'anxious' | 'happy' | 'angry' | 'tired';
+/* ---------------- 范围与生活圈 ---------------- */
 
-export interface MoodOption {
-  key: MoodKey;
-  label: string;
-  emoji: string;
-  /** 用于卡片底色，前端 token 里取 */
-  tone: 'warm' | 'cool' | 'sand' | 'mint' | 'rose' | 'ink';
+export type Scope = 'personal' | 'work';
+export type ScopeFilter = 'personal' | 'work' | 'all';
+
+export type CircleKey = 'family' | 'friend' | 'classmate' | 'hobby' | 'life' | 'unsorted';
+
+export interface CircleMeta {
+  key: CircleKey;
+  name: string;
+  hint: string;
+  tone: 'rose' | 'warm' | 'cool' | 'mint' | 'sand' | 'ink';
 }
 
-export const MOOD_OPTIONS: MoodOption[] = [
-  { key: 'calm', label: '平静', emoji: '🌿', tone: 'mint' },
-  { key: 'low', label: '低落', emoji: '🌧️', tone: 'cool' },
-  { key: 'anxious', label: '焦虑', emoji: '💭', tone: 'sand' },
-  { key: 'happy', label: '开心', emoji: '☀️', tone: 'warm' },
-  { key: 'angry', label: '生气', emoji: '🔥', tone: 'rose' },
-  { key: 'tired', label: '疲惫', emoji: '🌙', tone: 'ink' },
+/** PRD：六个默认区，首版不新增自定义区 */
+export const CIRCLES: CircleMeta[] = [
+  { key: 'family', name: '家人与亲人', hint: '伴侣、父母、子女与其他亲属', tone: 'rose' },
+  { key: 'friend', name: '朋友', hint: '明确称得上朋友的人', tone: 'warm' },
+  { key: 'classmate', name: '同学', hint: '学校、班级、培训的同窗', tone: 'cool' },
+  { key: 'hobby', name: '兴趣伙伴', hint: '跑团、读书会、游戏搭子', tone: 'mint' },
+  { key: 'life', name: '生活往来', hint: '邻居、店主、长期服务往来', tone: 'sand' },
+  { key: 'unsorted', name: '待归类', hint: '已确认但缺主归属', tone: 'ink' },
 ];
 
-/** ---------- 对话 ---------- */
+export const CIRCLE_LABEL: Record<CircleKey, string> = CIRCLES.reduce(
+  (acc, circle) => ({ ...acc, [circle.key]: circle.name }),
+  {} as Record<CircleKey, string>,
+);
 
-export type ChatRole = 'user' | 'assistant';
+/* ---------------- 人物 ---------------- */
 
-export interface ChatMessage {
+export type Attention = 'normal' | 'quiet';
+
+export interface Person {
   id: string;
-  role: ChatRole;
+  name: string;
+  aliases: string[];
+  initial: string;
+  tone: CircleMeta['tone'];
+  /** 主归属唯一（导航位置），不等于真实关系 */
+  primaryCircle: CircleKey;
+  /** 多标签，可含多个圈子 */
+  circles: CircleKey[];
+  tags: string[];
+  scope: Scope;
+  company?: string;
+  title?: string;
+  summary: string;
+  preferences: string[];
+  taboos: string[];
+  /** MM-DD 或 yyyy-MM-DD */
+  birthday?: string;
+  nextAction?: string;
+  attention: Attention;
+  confirmed: boolean;
+  lastContactAt?: string;
+}
+
+export interface PersonDetail extends Person {
+  memories: Memory[];
+  items: PlanItem[];
+  materials: Material[];
+}
+
+export interface CircleBucket {
+  key: CircleKey;
+  name: string;
+  hint: string;
+  tone: CircleMeta['tone'];
+  persons: Person[];
+}
+
+export interface RelationsPayload {
+  circles: CircleBucket[];
+  work: Person[];
+  counts: { personal: number; work: number; unsorted: number };
+}
+
+/* ---------------- 记忆 ---------------- */
+
+export type MemoryKind = 'preference' | 'fact' | 'promise' | 'event';
+
+export interface Memory {
+  id: string;
+  personId: string;
+  kind: MemoryKind;
   content: string;
+  /** 来源：对话、手动、示例 */
+  source: string;
+  confirmed: boolean;
   createdAt: string;
 }
 
-export interface ChatSession {
+/* ---------------- 事项 ---------------- */
+
+export type ItemStatus = 'pending' | 'done' | 'ignored' | 'cancelled';
+export type ItemSource = 'user' | 'ai' | 'promise';
+
+export interface PlanItem {
   id: string;
   title: string;
-  createdAt: string;
-  updatedAt: string;
-  messages: ChatMessage[];
-}
-
-/** SSE 事件（每条 data 为一个 JSON，type 区分） */
-export type ChatStreamEvent =
-  | { type: 'start'; sessionId: string; messageId: string }
-  | { type: 'delta'; messageId: string; text: string }
-  | { type: 'done'; messageId: string; sessionId: string }
-  | { type: 'error'; code: string; message: string };
-
-export interface SendMessageRequest {
-  sessionId?: string;
-  content: string;
-}
-
-/** ---------- 心情打卡 ---------- */
-
-export interface MoodEntry {
-  id: string;
+  personId?: string;
+  personName?: string;
+  scope: Scope;
+  source: ItemSource;
+  status: ItemStatus;
   /** yyyy-MM-dd（本地时区） */
   date: string;
-  mood: MoodKey;
+  /** HH:mm；无具体时刻不生成虚假时刻 */
+  time?: string;
+  allDay: boolean;
+  /** AI 建议必须能说明理由，且不可伪装成用户待办 */
+  reason?: string;
   note?: string;
   createdAt: string;
 }
 
-/** ---------- 支付 / 会员（契约归支付会话，骨架只读） ---------- */
+export type HomeScale = 'day' | 'week' | 'month' | 'year';
+export type HomeLayout = 'line' | 'box';
 
-export type PaymentProviderId = 'mock' | 'wechat' | 'alipay';
-
-export type BillingPeriod = 'month' | 'quarter' | 'year' | 'once';
-
-export interface Plan {
-  id: string;
-  name: string;
-  /** 单位：分。前端一律按分转元展示，避免浮点误差 */
-  priceCents: number;
-  currency: 'CNY';
-  period: BillingPeriod;
-  tagline: string;
-  highlights: string[];
-  recommended?: boolean;
-  /** 划线价（分），可选 */
-  originalPriceCents?: number;
+export interface HomeQuery {
+  layout: HomeLayout;
+  scale: HomeScale;
+  filter: ScopeFilter;
+  /** 所选日期 yyyy-MM-dd */
+  anchor: string;
 }
 
-export type OrderStatus = 'created' | 'pending' | 'paid' | 'closed' | 'refunded';
-
-export type PayChannel = 'h5' | 'jsapi' | 'native';
-
-export interface CreateOrderRequest {
-  planId: string;
-  provider?: PaymentProviderId;
-  channel?: PayChannel;
+export interface HomeGroup {
+  key: string;
+  label: string;
+  items: PlanItem[];
 }
 
-export interface Order {
-  id: string;
-  /** 商户订单号，对账主键 */
-  outTradeNo: string;
-  planId: string;
-  planName: string;
-  amountCents: number;
-  currency: 'CNY';
-  status: OrderStatus;
-  provider: PaymentProviderId;
-  createdAt: string;
-  paidAt?: string;
-  /** 渠道返回的支付参数（H5 跳转地址 / JSAPI 参数等），仅创建时下发 */
-  payParams?: Record<string, unknown>;
-}
-
-export interface PaymentCallbackResult {
-  ok: boolean;
-  outTradeNo?: string;
-  status?: OrderStatus;
-  message?: string;
-  raw?: unknown;
-}
-
-/** ---------- 用户 ---------- */
-
-export interface Membership {
-  planId: string;
-  status: 'active' | 'expired' | 'none';
-  expiresAt: string | null;
-}
-
-export interface UserProfile {
-  id: string;
-  nickname: string;
-  avatar: string | null;
-  membership: Membership;
-  stats: {
-    chatDays: number;
-    messageCount: number;
-    checkinStreak: number;
+export interface HomePayload {
+  layout: HomeLayout;
+  scale: HomeScale;
+  filter: ScopeFilter;
+  anchor: string;
+  today: string;
+  groups: HomeGroup[];
+  counts: {
+    pending: number;
+    done: number;
+    aiSuggestion: number;
   };
 }
 
-/** ---------- 通用响应 ---------- */
+/* ---------------- 素材 ---------------- */
+
+export interface Material {
+  id: string;
+  title: string;
+  tags: string[];
+  personIds: string[];
+  note?: string;
+  createdAt: string;
+}
+
+/* ---------------- 智能体 ---------------- */
+
+export type AgentIntent = 'record' | 'query' | 'advise' | 'gift' | 'business' | 'manage';
+
+export type EffectType = 'person' | 'memory' | 'event' | 'material' | 'confirm';
+
+export interface AgentEffect {
+  type: EffectType;
+  /** 结果卡上的短标签，如「记忆已保存」 */
+  label: string;
+  detail: string;
+  personId?: string;
+  personName?: string;
+  status: 'saved' | 'pending';
+}
+
+export interface AgentQuota {
+  source: 'trial' | 'paid';
+  remaining: number;
+  total: number;
+  /** 本次是否扣次 */
+  charged: boolean;
+}
+
+export interface AgentTaskResult {
+  taskId: string;
+  reply: string;
+  effects: AgentEffect[];
+  quota: AgentQuota;
+}
+
+export interface AgentMessageRequest {
+  content: string;
+  /** 幂等键：同一输入重试不重复建档、不重复扣次 */
+  idempotencyKey: string;
+  /** 从人物档案进入时携带上下文 */
+  personId?: string;
+  scope?: Scope;
+}
+
+export type AgentStreamEvent =
+  | { type: 'start'; taskId: string }
+  | { type: 'delta'; text: string }
+  | { type: 'result'; result: AgentTaskResult }
+  | { type: 'error'; code: string; message: string };
+
+/** PRD A03：撤销以「本次变更」为单位，回退自动新增或更新，不删除此前有效记忆 */
+export interface AgentUndoResult {
+  taskId: string;
+  /** 实际回退的记录条数 */
+  reverted: number;
+  /** 已撤销过再点一次返回 true，接口保持幂等 */
+  alreadyUndone: boolean;
+}
+
+/* ---------------- 计费与权益 ---------------- */
+
+/** PRD 冻结：9.90 元 / 30 天 / 100 次；首注册赠 10 次；无自动续费 */
+export interface BillingProduct {
+  id: string;
+  name: string;
+  priceCents: number;
+  durationDays: number;
+  quota: number;
+  trialQuota: number;
+  autoRenew: false;
+  note: string;
+}
+
+export type OrderStatus = 'CREATED' | 'WAITING' | 'PAID' | 'CLOSED' | 'UNKNOWN';
+
+export interface Order {
+  id: string;
+  outTradeNo: string;
+  productId: string;
+  productName: string;
+  amountCents: number;
+  currency: 'CNY';
+  status: OrderStatus;
+  provider: 'mock' | 'alipay';
+  createdAt: string;
+  paidAt?: string;
+  /** 权益发放状态：已付款 ≠ 权益已交付 */
+  entitlementStatus: 'PENDING' | 'ACTIVE' | 'NONE';
+  payParams?: Record<string, unknown>;
+}
+
+export type EntitlementSource = 'trial' | 'paid';
+export type EntitlementStatus = 'ACTIVE' | 'EXPIRED' | 'PENDING' | 'REVOKED';
+
+export interface Entitlement {
+  id: string;
+  source: EntitlementSource;
+  productId: string;
+  total: number;
+  used: number;
+  reserved: number;
+  startAt: string;
+  /** 区间 [startAt, endAt)；试用为 null */
+  endAt: string | null;
+  status: EntitlementStatus;
+}
+
+export interface UsageRecord {
+  id: string;
+  taskId: string;
+  source: EntitlementSource;
+  amount: number;
+  action: 'RESERVED' | 'COMMITTED' | 'RELEASED';
+  createdAt: string;
+  note?: string;
+}
+
+export type RefundStatus = 'REQUESTED' | 'REVIEWING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED';
+
+export interface RefundRequest {
+  id: string;
+  orderId: string;
+  reason: string;
+  status: RefundStatus;
+  createdAt: string;
+}
+
+export interface BillingSummary {
+  product: BillingProduct;
+  trial: Entitlement;
+  paid: Entitlement | null;
+  remaining: number;
+  activeSource: EntitlementSource;
+  orders: Order[];
+  refunds: RefundRequest[];
+}
+
+/* ---------------- 账户 ---------------- */
+
+export interface Account {
+  id: string;
+  nickname: string;
+  initial: string;
+  membership: string;
+  stats: { people: number; memories: number; pendingReview: number; materials: number };
+}
+
+/* ---------------- 通用响应 ---------------- */
 
 export interface ApiOk<T> {
   ok: true;
@@ -170,5 +335,5 @@ export interface HealthPayload {
   version: string;
   time: string;
   ai: 'mock' | 'live';
-  paymentProvider: PaymentProviderId;
+  billingProvider: 'mock' | 'alipay';
 }
