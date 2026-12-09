@@ -1,3 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# pnpm 12：显式允许依赖的构建脚本（旧版本键名为 onlyBuiltDependencies）
+allowBuilds:
+  esbuild: true
+  vue-demi: true
