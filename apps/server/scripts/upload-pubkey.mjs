@@ -29,12 +29,41 @@ function parseArgs() {
   return inline;
 }
 
+/**
+ * 规范化应用公钥。
+ *
+ * 关键：**支付宝要求标准的 64 字符换行 PEM**，整行 base64 会被判「公钥格式非法」。
+ * 从密钥工具复制到聊天窗口时换行常被吞掉，这里统一重排。
+ *
+ * 参考：RSA-2048 的 SPKI base64 主体固定 392 字符 →
+ *   整行版 444 字符（非法）→ 标准换行版 450 字符（合法），差 6 个换行符。
+ */
 function normalizePublicKey(raw) {
   const text = raw.trim().replace(/\\n/g, '\n');
-  if (!text.includes('BEGIN PUBLIC KEY')) {
-    throw new Error('这不像应用公钥：应以 -----BEGIN PUBLIC KEY----- 开头');
+
+  // 有头尾就剥掉，没有就把整段当 base64 主体（用户从工具复制时可能只拿到主体）
+  const BEGIN = '-----BEGIN PUBLIC KEY-----';
+  const END = '-----END PUBLIC KEY-----';
+  const hasBegin = text.includes(BEGIN);
+  const hasEnd = text.includes(END);
+  if (hasBegin !== hasEnd) {
+    throw new Error('PEM 头尾不成对：BEGIN 与 END 必须同时出现');
   }
-  return text;
+  // 注意：两个索引必须都在原串上算，再一次性切片。
+  // （曾经写成 slice(...).slice(0, text.lastIndexOf(...)) —— 后一个索引基准错了，
+  //   会把 END 标记也切进 body，导致合法 PEM 被判「不是合法 base64」。）
+  const body = (
+    hasBegin ? text.slice(text.indexOf(BEGIN) + BEGIN.length, text.lastIndexOf(END)) : text
+  ).replace(/\s+/g, '');
+
+  if (!body) throw new Error('公钥主体为空');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body)) {
+    throw new Error('公钥主体不是合法 base64');
+  }
+
+  // 标准 64 字符换行
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN PUBLIC KEY-----\n${lines.join('\n')}\n-----END PUBLIC KEY-----`;
 }
 
 function main() {
