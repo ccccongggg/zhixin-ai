@@ -79,7 +79,7 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
   <h2 style="margin:0 0 8px">付款已确认</h2>
   <p style="color:#7A7168;margin:0 0 4px">订单 ${order.outTradeNo}</p>
   <p style="color:#7A7168;margin:0 0 18px">权益开通中，请回到应用查看</p>
-  <a href="http://localhost:5180/me" style="color:#B0563A">返回知信AI</a>
+  <a href="http://localhost:5180/me" style="color:#B0563A">返回知心AI</a>
 </div></body>`,
         );
     } catch (error) {

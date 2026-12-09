@@ -1,7 +1,7 @@
 /**
  * 支付宝 AI 付 · Vibe Pay 基础收款能力 —— 真实渠道适配器。
  *
- * 对应 PRD V1.2 冻结的「知信AI高级体验包」：9.90 元 / 30 天 / 100 次 / 无自动续费。
+ * 对应 PRD V1.2 冻结的「知心AI高级体验包」：9.90 元 / 30 天 / 100 次 / 无自动续费。
  *
  * 官方依据：
  * - 接入指南 https://aipay.alipay.com/docs/vibe-pay/ai-web-app-payment-qianyi/ai-web-app-payment-integration-guide.md

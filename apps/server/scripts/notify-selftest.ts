@@ -96,7 +96,7 @@ const baseParams = (notifyId: string): Record<string, string> => ({
   trade_status: 'TRADE_SUCCESS',
   total_amount: '9.90',
   seller_id: sellerIds[0] ?? '',
-  subject: '知信AI高级体验包',
+  subject: '知心AI高级体验包',
 });
 
 async function main(): Promise<void> {
