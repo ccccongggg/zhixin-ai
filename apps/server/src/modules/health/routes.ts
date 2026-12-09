@@ -11,7 +11,7 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
       version: config.version,
       time: nowIso(),
       ai: isAiEnabled() ? 'live' : 'mock',
-      paymentProvider: config.payment.provider,
+      billingProvider: config.billing.provider,
     };
     return ok(payload);
   });
