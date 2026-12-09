@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AppSettings,
   CircleKey,
   Entitlement,
+  ImportRecord,
   Material,
   Memory,
   Order,
@@ -11,6 +13,7 @@ import type {
   Scope,
   UsageRecord,
 } from '@zhixin/shared';
+import { DEFAULT_SETTINGS } from '@zhixin/shared';
 
 /* ---------------- 日期工具（本地时区） ---------------- */
 
@@ -335,6 +338,7 @@ const ITEMS: PlanItem[] = [
     date: todayKey(),
     allDay: true,
     reason: '你们上次联系已 9 天，且他最近压力大；建议只问候近况',
+      tone: 'care',
   }),
   item({
     id: 'e_3',
@@ -347,6 +351,7 @@ const ITEMS: PlanItem[] = [
     date: todayKey(),
     time: '15:00',
     allDay: false,
+      tone: 'work',
   }),
   item({
     id: 'e_4',
@@ -419,6 +424,7 @@ const ITEMS: PlanItem[] = [
     date: shiftDay(9),
     allDay: true,
     reason: '档案记录生日 12-18；她喜欢绿植，素材库里有养护手册',
+      tone: 'birthday',
   }),
   item({
     id: 'e_10',
@@ -452,6 +458,7 @@ const ITEMS: PlanItem[] = [
     date: shiftDay(12),
     allDay: true,
     reason: '三个工作关系超过两周未联系，建议合并成一次回访',
+      tone: 'work',
   }),
   item({
     id: 'e_13',
@@ -464,6 +471,65 @@ const ITEMS: PlanItem[] = [
     date: shiftDay(-1),
     allDay: true,
   }),
+  /* D 版 H09「待安排」：尚未定日期，不进入日历 */
+  item({
+    id: 'e_14',
+    title: '和林悦确认搬家时间',
+    personId: 'p_lin',
+    personName: '林悦',
+    scope: 'personal',
+    source: 'promise',
+    status: 'pending',
+    date: todayKey(),
+    allDay: true,
+    undated: true,
+    note: '她说这周会定下来，等她消息',
+      tone: 'care',
+  }),
+  item({
+    id: 'e_15',
+    title: '和周野约一次爬山',
+    personId: 'p_zhou',
+    personName: '周野',
+    scope: 'personal',
+    source: 'ai',
+    status: 'pending',
+    date: todayKey(),
+    allDay: true,
+    undated: true,
+    reason: '你们已 9 天没联系，他最近压力大；一起爬山比问融资更合适',
+      tone: 'care',
+  }),
+];
+
+/* ---------------- 种子：导入记录 ---------------- */
+
+const IMPORTS: ImportRecord[] = [
+  {
+    id: 'im_1',
+    title: '微信聊天截图',
+    channel: '对话导入 · 3 张',
+    status: 'done',
+    at: shiftDay(0),
+    added: 3,
+  },
+  {
+    id: 'im_2',
+    title: '工作会谈文本',
+    channel: '会议记录 · 1 份',
+    status: 'pending',
+    at: shiftDay(-1),
+    added: 1,
+    issue: '有 1 处人物歧义待确认',
+  },
+  {
+    id: 'im_3',
+    title: '生日提醒备忘',
+    channel: '手动录入',
+    status: 'done',
+    at: shiftDay(-7),
+    added: 2,
+  },
 ];
 
 /* ---------------- 种子：素材 ---------------- */
@@ -509,6 +575,8 @@ export const db = {
   memories: [...MEMORIES],
   items: [...ITEMS],
   materials: [...MATERIALS],
+  imports: [...IMPORTS],
+  settings: { ...DEFAULT_SETTINGS } as AppSettings,
   orders: [] as Order[],
   refunds: [] as RefundRequest[],
   usages: [] as UsageRecord[],

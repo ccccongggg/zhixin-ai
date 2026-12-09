@@ -116,6 +116,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const today = todayKey();
 
     const rangeItems = db.items.filter((item) => {
+      if (item.undated) return false;
       if (!inScope(item, filter)) return false;
       const date = parseDay(item.date);
       const anchorDate = parseDay(anchor);

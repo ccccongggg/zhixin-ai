@@ -99,9 +99,15 @@ function describeItems(items: PlanItem[]): string {
  */
 export function extractAndApply(content: string, contextPersonId?: string): ExtractOutcome {
   const effects: AgentEffect[] = [];
-  const matched = matchPersons(content);
+  let matched = matchPersons(content);
 
-  /* 1. 同名歧义：不自动合并 */
+  /* 1. 直接回了完整姓名，视为已确认：只在别名上有重叠时按姓名收敛 */
+  if (matched.length > 1) {
+    const exact = matched.filter((person) => content.includes(person.name));
+    if (exact.length === 1) matched = exact;
+  }
+
+  /* 2. 同名歧义：不自动合并 */
   if (matched.length > 1) {
     const names = matched.map((person) => `${person.name}（${person.company ?? person.tags[0] ?? '关系待补'}）`).join('、');
     effects.push(

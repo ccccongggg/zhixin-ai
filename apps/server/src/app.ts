@@ -7,7 +7,11 @@ import { agentRoutes } from './modules/agent/routes';
 import { billingRoutes } from './modules/billing/routes';
 import { healthRoutes } from './modules/health/routes';
 import { homeRoutes } from './modules/home/routes';
+import { itemsRoutes } from './modules/items/routes';
 import { relationsRoutes } from './modules/relations/routes';
+import { reviewRoutes } from './modules/review/routes';
+import { searchRoutes } from './modules/search/routes';
+import { settingsRoutes } from './modules/settings/routes';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -51,6 +55,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(accountRoutes, { prefix: API_PREFIX });
   await app.register(relationsRoutes, { prefix: API_PREFIX });
   await app.register(homeRoutes, { prefix: API_PREFIX });
+  await app.register(itemsRoutes, { prefix: API_PREFIX });
+  await app.register(searchRoutes, { prefix: API_PREFIX });
+  await app.register(reviewRoutes, { prefix: API_PREFIX });
+  await app.register(settingsRoutes, { prefix: API_PREFIX });
   await app.register(agentRoutes, { prefix: API_PREFIX });
   await app.register(billingRoutes, { prefix: API_PREFIX });
 

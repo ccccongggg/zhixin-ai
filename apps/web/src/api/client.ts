@@ -1,5 +1,9 @@
 import type {
   Account,
+  AppSettings,
+  ImportRecord,
+  ItemDetailPayload,
+  ItemPatchBody,
   AgentQuota,
   AgentStreamEvent,
   AgentTaskResult,
@@ -11,7 +15,11 @@ import type {
   Order,
   Person,
   PersonDetail,
+  PlanItem,
   RefundRequest,
+  ReviewPayload,
+  SearchKind,
+  SearchPayload,
   RelationsPayload,
   Scope,
   ScopeFilter,
@@ -84,6 +92,12 @@ export const api = {
 
   materials: () => request<import('@zhixin/shared').Material[]>('/api/materials'),
 
+  createMaterial: (body: { title: string; tags?: string[]; personIds?: string[]; note?: string }) =>
+    request<import('@zhixin/shared').Material>('/api/materials', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   patchPerson: (id: string, body: { attention?: 'normal' | 'quiet'; primaryCircle?: string }) =>
     request<Person>(`/api/persons/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
@@ -106,6 +120,44 @@ export const api = {
   agentQuota: () => request<AgentQuota>('/api/agent/quota'),
   undoAgentTask: (taskId: string) =>
     request<AgentUndoResult>(`/api/agent/tasks/${taskId}/undo`, { method: 'POST' }),
+
+  /* ---------- D 版新增：事项、搜索、审核、素材导入、设置 ---------- */
+
+  items: (query?: { filter?: ScopeFilter; status?: string; undated?: boolean }) => {
+    const params = new URLSearchParams();
+    if (query?.filter && query.filter !== 'all') params.set('filter', query.filter);
+    if (query?.status) params.set('status', query.status);
+    if (query?.undated) params.set('undated', '1');
+    const search = params.toString();
+    return request<PlanItem[]>(`/api/items${search ? `?${search}` : ''}`);
+  },
+
+  item: (id: string) => request<ItemDetailPayload>(`/api/items/${id}`),
+
+  patchItem: (id: string, body: ItemPatchBody) =>
+    request<ItemDetailPayload>(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  backlog: () => request<{ items: PlanItem[]; today: string }>('/api/backlog'),
+
+  search: (q: string, kind: SearchKind = 'all') => {
+    const params = new URLSearchParams({ q, kind });
+    return request<SearchPayload>(`/api/search?${params.toString()}`);
+  },
+
+  review: () => request<ReviewPayload>('/api/review/memories'),
+
+  confirmMemory: (id: string) =>
+    request<unknown>(`/api/review/memories/${id}/confirm`, { method: 'POST' }),
+
+  dismissMemory: (id: string) =>
+    request<unknown>(`/api/review/memories/${id}/dismiss`, { method: 'POST' }),
+
+  imports: () => request<ImportRecord[]>('/api/imports'),
+
+  settings: () => request<AppSettings>('/api/settings'),
+
+  patchSettings: (body: Partial<AppSettings>) =>
+    request<AppSettings>('/api/settings', { method: 'PATCH', body: JSON.stringify(body) }),
 
   billingSummary: () => request<BillingSummary>('/api/billing/summary'),
 

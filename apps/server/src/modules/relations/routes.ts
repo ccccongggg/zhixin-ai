@@ -8,11 +8,18 @@ import {
   type RelationsPayload,
 } from '@zhixin/shared';
 import { fail, ok } from '../../lib/http';
-import { db, findPerson, workPersons } from '../../store/db';
+import { addMaterial, db, findPerson, workPersons } from '../../store/db';
 
 const patchSchema = z.object({
   attention: z.enum(['normal', 'quiet']).optional(),
   primaryCircle: z.enum(['family', 'friend', 'classmate', 'hobby', 'life', 'unsorted']).optional(),
+});
+
+const materialSchema = z.object({
+  title: z.string().trim().min(1).max(60),
+  tags: z.array(z.string().trim().min(1)).max(6).optional(),
+  personIds: z.array(z.string()).max(6).optional(),
+  note: z.string().trim().max(200).optional(),
 });
 
 function publicPerson(person: Person): Person {
@@ -44,6 +51,18 @@ export async function relationsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/materials', async () => ok(db.materials));
+
+  app.post('/materials', async (request, reply) => {
+    const parsed = materialSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send(fail('INVALID_BODY', '素材名称不能为空'));
+    const material = addMaterial({
+      title: parsed.data.title,
+      tags: parsed.data.tags ?? [],
+      personIds: parsed.data.personIds ?? [],
+      note: parsed.data.note,
+    });
+    return reply.code(201).send(ok(material));
+  });
 
   app.get('/memories/pending', async () => {
     const pending = db.memories

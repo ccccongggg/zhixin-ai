@@ -19,6 +19,22 @@ let startOffset = { x: 0, y: 0 };
 
 const circles = computed<CircleBucket[]>(() => payload.value?.circles ?? []);
 
+const workFilter = ref<'all' | 'client' | 'peer' | 'partner'>('all');
+
+const workFilters: { value: 'all' | 'client' | 'peer' | 'partner'; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'client', label: '客户' },
+  { value: 'peer', label: '同事' },
+  { value: 'partner', label: '合作伙伴' },
+];
+
+const filteredWork = computed<Person[]>(() => {
+  if (workFilter.value === 'all') return workList.value;
+  const map = { client: '客户', peer: '同事', partner: '合作伙伴' } as const;
+  const tag = map[workFilter.value];
+  return workList.value.filter((person) => person.tags.includes(tag));
+});
+
 const workList = computed<Person[]>(() => {
   const list = payload.value?.work ?? [];
   const key = keyword.value.trim();
@@ -91,20 +107,24 @@ function visible(persons: Person[]): Person[] {
 
 <template>
   <div class="page">
-    <header class="head">
+    <header class="page-head">
       <div>
-        <p class="eyebrow">关系</p>
-        <h1 class="title">生活圈</h1>
-        <p class="subtitle">位置只表示归属，不代表亲疏；区内的距离没有含义。</p>
+        <h1 class="big-title">关系</h1>
+        <p class="date-line">
+          {{ mode === 'personal' ? `个人联系人 · ${payload?.counts.personal ?? 0} 人` : `工作通讯录 · ${payload?.counts.work ?? 0} 人` }}
+        </p>
       </div>
-      <span v-if="payload" class="pill">{{ payload.counts.personal }} 人 · 待归类 {{ payload.counts.unsorted }}</span>
+      <button class="icon-btn" aria-label="搜索" @click="router.push('/search')">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </button>
     </header>
 
-    <div class="switch-row">
-      <div class="seg">
-        <button :class="{ active: mode === 'personal' }" @click="mode = 'personal'">个人</button>
-        <button :class="{ active: mode === 'work' }" @click="mode = 'work'">工作</button>
-      </div>
+    <div class="pill-row mode-row">
+      <button class="pill-tab" :class="{ active: mode === 'personal' }" @click="mode = 'personal'">个人地图</button>
+      <button class="pill-tab" :class="{ active: mode === 'work' }" @click="mode = 'work'">工作卡片</button>
       <div v-if="mode === 'personal'" class="viewport-tools">
         <button aria-label="缩小" @click="zoomBy(-0.1)">−</button>
         <button aria-label="放大" @click="zoomBy(0.1)">＋</button>
@@ -183,24 +203,36 @@ function visible(persons: Person[]): Person[] {
         </p>
 
         <template v-else>
-          <div class="search">
-            <input v-model="keyword" type="search" placeholder="按姓名、公司、职位搜索" />
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            <input v-model="keyword" type="search" placeholder="搜索姓名、昵称或公司" />
+          </div>
+
+          <div class="work-filter">
+            <div class="pill-row">
+              <button
+                v-for="entry in workFilters"
+                :key="entry.value"
+                class="pill-tab"
+                :class="{ active: workFilter === entry.value }"
+                @click="workFilter = entry.value"
+              >
+                {{ entry.label }}
+              </button>
+            </div>
+            <span class="work-count">{{ filteredWork.length }} 人</span>
           </div>
 
           <div class="work-grid">
-            <button v-for="person in workList" :key="person.id" class="work-card card" @click="openPerson(person.id)">
-              <header class="work-head">
-                <span class="avatar" :class="`avatar-${person.tone}`">{{ person.initial }}</span>
-                <span class="work-name">{{ person.name }}</span>
-              </header>
-              <p class="work-role">{{ person.company }} · {{ person.title }}</p>
-              <p v-if="person.nextAction" class="work-next">下一步：{{ person.nextAction }}</p>
-              <div class="work-tags">
-                <span v-for="tag in person.tags.slice(0, 2)" :key="tag" class="chip">{{ tag }}</span>
-              </div>
+            <button v-for="person in filteredWork" :key="person.id" class="dir-card" @click="openPerson(person.id)">
+              <span class="dir-avatar" :class="`avatar-${person.tone}`">{{ person.initial }}</span>
+              <span class="dir-name">{{ person.name }}</span>
             </button>
 
-            <p v-if="!workList.length" class="empty">没有匹配的工作关系</p>
+            <p v-if="!filteredWork.length" class="empty">没有匹配的工作关系</p>
           </div>
         </template>
       </template>
@@ -540,5 +572,125 @@ function visible(persons: Person[]): Person[] {
   text-align: center;
   font-size: 11.5px;
   color: var(--muted);
+}
+
+/* ---------- D 版补充：白底、浅蓝地图、三列通讯录 ---------- */
+.mode-row {
+  padding-bottom: 12px;
+  align-items: center;
+}
+
+.mode-row .viewport-tools {
+  margin-left: auto;
+}
+
+.map-viewport {
+  height: 460px;
+  border: none;
+  border-radius: 26px;
+  background: linear-gradient(165deg, #eef1f9 0%, #f7f8fc 55%, #eef2f8 100%);
+  box-shadow: var(--shadow-1);
+}
+
+.roads path {
+  stroke: rgba(96, 116, 168, 0.22);
+  stroke-width: 5;
+}
+
+.zone {
+  border: none;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.zone.tone-rose { background: rgba(246, 225, 220, 0.72); }
+.zone.tone-warm { background: rgba(247, 234, 216, 0.72); }
+.zone.tone-cool { background: rgba(228, 236, 242, 0.78); }
+.zone.tone-mint { background: rgba(227, 239, 232, 0.74); }
+.zone.tone-sand { background: rgba(240, 233, 218, 0.72); }
+.zone.tone-ink { background: rgba(236, 232, 226, 0.72); }
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  border-radius: 14px;
+  color: var(--muted);
+}
+
+.search-box input {
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+}
+
+.work-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 0 12px;
+}
+
+.work-count {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.dir-card {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 14px 6px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-1);
+  transition: transform 0.14s ease;
+}
+
+.dir-card:active {
+  transform: scale(0.98);
+}
+
+.dir-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dir-avatar.avatar-rose { background: var(--c-family-soft); color: #8f4a3c; }
+.dir-avatar.avatar-warm { background: var(--c-friend-soft); color: #8a6320; }
+.dir-avatar.avatar-cool { background: var(--c-classmate-soft); color: #41586a; }
+.dir-avatar.avatar-mint { background: var(--c-hobby-soft); color: #3f6353; }
+.dir-avatar.avatar-sand { background: var(--c-life-soft); color: #6f6144; }
+.dir-avatar.avatar-ink { background: var(--c-unsorted-soft); color: #5b554e; }
+
+.dir-name {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.work-grid .empty {
+  grid-column: span 3;
 }
 </style>

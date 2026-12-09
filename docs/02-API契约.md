@@ -193,6 +193,7 @@ data: {"type":"done","messageId":"0829...","sessionId":"fbcd..."}
 | POST | `/api/review/memories/:id/confirm` | 补充信息（置 `confirmed=true`） |
 | POST | `/api/review/memories/:id/dismiss` | 暂不录入（从待确认移除） |
 | GET | `/api/imports` | 导入记录 |
+| POST | `/api/materials` | 新增素材：`{ title, tags?, personIds?, note? }`，返回 201 + 素材 |
 | GET | `/api/settings` | 提醒、展示、配色、表达偏好 |
 | PATCH | `/api/settings` | 同上，局部更新 |
 

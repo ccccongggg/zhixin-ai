@@ -8,33 +8,54 @@ interface TabItem {
   icon: string[];
 }
 
-/** PRD：底部固定「关系 — 首页 — 我的」，首页居中且默认进入 */
+/** PRD：底部固定「关系 — 首页 — 我的」，首页居中且默认进入（D 版：白色浮条 + 淡蓝选中胶囊） */
 const tabs: TabItem[] = [
   {
     name: 'relations',
     label: '关系',
     to: '/relations',
     icon: [
-      'M8.5 11a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5Z',
-      'M16.5 20a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5Z',
-      'm10.8 9.4 3.4 3.2',
+      'M8.6 11.2a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6Z',
+      'M16.6 20.2a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2Z',
+      'm11 9.6 3.2 3',
     ],
   },
   {
     name: 'home',
     label: '首页',
     to: '/',
-    icon: ['M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.2v-6.2H9.2V21H5a1 1 0 0 1-1-1Z'],
+    icon: ['M4 10.4 12 4l8 6.4V20a1 1 0 0 1-1 1h-4.1v-6.1H9.1V21H5a1 1 0 0 1-1-1Z'],
   },
   {
     name: 'me',
     label: '我的',
     to: '/me',
-    icon: ['M12 11.6a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z', 'M4.6 20a7.4 7.4 0 0 1 14.8 0'],
+    icon: ['M12 11.4a3.7 3.7 0 1 0 0-7.4 3.7 3.7 0 0 0 0 7.4Z', 'M4.8 20a7.2 7.2 0 0 1 14.4 0'],
   },
 ];
 
 const route = useRoute();
+
+/** 子页面（人物档案、事项详情等）仍高亮所属 tab */
+const PARENT_TAB: Record<string, string> = {
+  person: 'relations',
+  item: 'home',
+  'item-edit': 'home',
+  search: 'home',
+  backlog: 'home',
+  review: 'me',
+  materials: 'me',
+  imports: 'me',
+  display: 'me',
+  privacy: 'me',
+  profile: 'me',
+  style: 'me',
+};
+
+function activeName(): string {
+  const name = String(route.name ?? '');
+  return PARENT_TAB[name] ?? name;
+}
 </script>
 
 <template>
@@ -44,7 +65,7 @@ const route = useRoute();
       :key="tab.name"
       :to="tab.to"
       class="tab"
-      :class="{ active: route.name === tab.name || (tab.name === 'home' && route.name === 'person') }"
+      :class="{ active: activeName() === tab.name }"
     >
       <span class="tab-icon">
         <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
@@ -54,7 +75,7 @@ const route = useRoute();
             :d="d"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.55"
+            stroke-width="1.6"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
@@ -68,18 +89,19 @@ const route = useRoute();
 <style scoped>
 .tabbar {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  left: 12px;
+  right: 12px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  height: 58px;
+  padding: 0 6px;
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: rgba(246, 242, 236, 0.92);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
-  z-index: 10;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(20, 20, 22, 0.05), 0 14px 30px -20px rgba(20, 20, 22, 0.35);
+  z-index: 11;
 }
 
 .tab {
@@ -89,24 +111,25 @@ const route = useRoute();
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  color: var(--muted);
+  gap: 2px;
+  color: var(--muted-2);
   font-size: 10px;
-  letter-spacing: 0.08em;
+  border-radius: 18px;
   transition: color 0.18s ease;
 }
 
 .tab-icon {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 27px;
+  width: 54px;
+  height: 28px;
   border-radius: 999px;
   transition: background 0.18s ease, color 0.18s ease;
 }
 
 .tab.active {
   color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .tab.active .tab-icon {
@@ -115,5 +138,6 @@ const route = useRoute();
 
 .tab-label {
   line-height: 1;
+  letter-spacing: 0.02em;
 }
 </style>

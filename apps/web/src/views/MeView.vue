@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import type { Account, BillingSummary, Material, Memory, Order } from '@zhixin/shared';
+import { useRouter } from 'vue-router';
+import type { Account, BillingSummary, Material, Memory, Order, PlanItem } from '@zhixin/shared';
 import { ApiError, api } from '../api/client';
 import { formatPrice } from '../utils/format';
-import { useAgentStore } from '../stores/agent';
 
-const agent = useAgentStore();
+const router = useRouter();
 
 const account = ref<Account | null>(null);
 const billing = ref<BillingSummary | null>(null);
 const materials = ref<Material[]>([]);
 const pendingMemories = ref<(Memory & { personName: string })[]>([]);
+const pendingItems = ref<PlanItem[]>([]);
 const loading = ref(true);
 const feedback = ref('');
 
@@ -20,9 +21,6 @@ const paying = ref(false);
 const refundOrder = ref<Order | null>(null);
 const refundReason = ref('');
 const submittingRefund = ref(false);
-
-const remindStation = ref(true);
-const dailyAdvice = ref(true);
 
 let pollTimer: number | undefined;
 let feedbackTimer: number | undefined;
@@ -64,16 +62,18 @@ function flash(message: string): void {
 async function load(): Promise<void> {
   loading.value = true;
   try {
-    const [accountData, billingData, materialList, pending] = await Promise.all([
+    const [accountData, billingData, materialList, pending, items] = await Promise.all([
       api.account(),
       api.billingSummary(),
       api.materials(),
       api.pendingMemories(),
+      api.items({ status: 'pending' }),
     ]);
     account.value = accountData;
     billing.value = billingData;
     materials.value = materialList;
     pendingMemories.value = pending;
+    pendingItems.value = items;
   } catch (caught) {
     flash(caught instanceof Error ? caught.message : '加载失败');
   } finally {
@@ -171,16 +171,6 @@ async function submitRefund(): Promise<void> {
   }
 }
 
-function toggleRemind(): void {
-  remindStation.value = !remindStation.value;
-  flash(remindStation.value ? '站内提醒已开启' : '站内提醒已关闭（首版仅站内）');
-}
-
-function toggleAdvice(): void {
-  dailyAdvice.value = !dailyAdvice.value;
-  flash(dailyAdvice.value ? '每天最多 3 条关怀建议' : '已关闭主动建议');
-}
-
 function statusLabel(status: Order['status']): string {
   if (status === 'PAID') return '已支付';
   if (status === 'WAITING') return '待支付';
@@ -188,45 +178,130 @@ function statusLabel(status: Order['status']): string {
   if (status === 'UNKNOWN') return '结果未知';
   return '已创建';
 }
+
+function go(path: string): void {
+  void router.push(path);
+}
 </script>
 
 <template>
   <div class="page">
-    <header class="head">
-      <p class="eyebrow">我的</p>
-      <h1 class="title">账户与服务</h1>
+    <header class="page-head">
+      <div>
+        <h1 class="big-title">我的</h1>
+        <p class="date-line">个人资料与数据管理</p>
+      </div>
     </header>
 
     <div class="page-scroll">
-      <section v-if="account" class="account card">
-        <span class="avatar">{{ account.initial }}</span>
-        <div class="account-main">
-          <p class="nickname">{{ account.nickname }}</p>
-          <p class="account-meta">{{ account.membership }} · 单用户，个人/工作分开</p>
-        </div>
-      </section>
+      <button class="profile-card" @click="go('/me/profile')">
+        <span class="avatar">{{ account?.initial ?? '晨' }}</span>
+        <span class="profile-main">
+          <span class="nickname">{{ account?.nickname ?? '阿晨' }}</span>
+          <span class="profile-sub">关于我与表达偏好</span>
+        </span>
+        <svg class="chev" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+          <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
 
-      <section v-if="account" class="stats">
-        <div class="stat"><span class="stat-value">{{ account.stats.people }}</span><span class="stat-label">人物</span></div>
-        <div class="stat"><span class="stat-value">{{ account.stats.memories }}</span><span class="stat-label">记忆</span></div>
-        <div class="stat"><span class="stat-value">{{ account.stats.materials }}</span><span class="stat-label">素材</span></div>
-        <div class="stat"><span class="stat-value">{{ account.stats.pendingReview }}</span><span class="stat-label">待审核</span></div>
-      </section>
+      <div class="stat-row stats">
+        <div class="stat">
+          <span class="stat-num">{{ account?.stats.people ?? '—' }}</span>
+          <span class="stat-label">记录人物</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">{{ pendingItems.length }}</span>
+          <span class="stat-label">本周事项</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">{{ pendingMemories.length }}</span>
+          <span class="stat-label">待确认记忆</span>
+        </div>
+      </div>
+
+      <div class="list-card menu">
+        <button class="row-item" @click="go('/me/materials')">
+          <span class="row-icon">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <path d="M4 7h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="M4 7l3-3h10l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="row-body"><span class="row-title">素材与心愿</span></span>
+          <span class="menu-count">{{ materials.length }}</span>
+          <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button class="row-item" @click="go('/me/review')">
+          <span class="row-icon">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <path d="m5 12.5 4.2 4.2L19 6.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="row-body"><span class="row-title">记忆审核</span></span>
+          <span v-if="pendingMemories.length" class="badge">{{ pendingMemories.length }}</span>
+          <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button class="row-item" @click="go('/me/imports')">
+          <span class="row-icon">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="M12 7.6V12l3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="row-body"><span class="row-title">导入记录</span></span>
+          <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button class="row-item" @click="go('/me/display')">
+          <span class="row-icon">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <path d="M6 16.5V9a6 6 0 0 1 12 0v7.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="M4.4 16.5h15.2M10 19.6a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="row-body"><span class="row-title">提醒与展示</span></span>
+          <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button class="row-item" @click="go('/me/privacy')">
+          <span class="row-icon">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <path d="M12 4.2 19 7v5.2c0 4-3 6.6-7 7.8-4-1.2-7-3.8-7-7.8V7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              <path d="m9.2 12 2 2 3.6-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="row-body"><span class="row-title">数据与隐私</span></span>
+          <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
 
       <!-- 高级服务 -->
       <section class="block">
         <div class="section-head">
-          <h2>高级服务</h2>
+          <h2 class="section-title">高级服务</h2>
           <span class="pill">{{ billing?.activeSource === 'paid' ? '高级包生效中' : '试用中' }}</span>
         </div>
 
         <div v-if="loading" class="skeleton">正在读取权益…</div>
-        <div v-else-if="billing" class="service card">
+        <div v-else-if="billing" class="white-card service">
           <div class="service-head">
             <div>
               <p class="service-name">{{ billing.product.name }}</p>
               <p class="service-desc">
-                {{ formatPrice(billing.product.priceCents) }} 元 / {{ billing.product.durationDays }} 天 /
+                ¥{{ formatPrice(billing.product.priceCents) }} / {{ billing.product.durationDays }} 天 /
                 {{ billing.product.quota }} 次 · 不自动续费
               </p>
             </div>
@@ -244,28 +319,24 @@ function statusLabel(status: Order['status']): string {
             </div>
           </div>
 
-          <p v-if="paidActive" class="service-note">
-            有效包内不展示重复购买，避免叠加。用完或到期后可再买。
-          </p>
-          <button v-else class="btn btn-primary service-btn" :disabled="creating" @click="buy">
+          <p v-if="paidActive" class="service-note">有效包内不展示重复购买，避免叠加。</p>
+          <button v-else class="btn btn-black btn-block service-btn" :disabled="creating" @click="buy">
             {{ creating ? '正在创建订单…' : `开通 ${formatPrice(billing.product.priceCents)} 元体验包` }}
           </button>
 
-          <p class="service-fine">
-            一次主动付款，无自动续费；失败与澄清不扣次；已有资料不会因到期被删除。
-          </p>
+          <p class="service-fine">一次主动付款，无自动续费；失败与澄清不扣次；已有资料不会因到期被删除。</p>
         </div>
       </section>
 
       <!-- 订单 -->
       <section class="block">
         <div class="section-head">
-          <h2>我的订单</h2>
-          <span class="muted">{{ billing?.orders.length ?? 0 }} 笔</span>
+          <h2 class="section-title">我的订单</h2>
+          <span class="section-count">{{ billing?.orders.length ?? 0 }} 笔</span>
         </div>
 
         <div v-if="billing && billing.orders.length" class="orders">
-          <div v-for="entry in billing.orders" :key="entry.id" class="order-row card">
+          <div v-for="entry in billing.orders" :key="entry.id" class="white-card order-row">
             <div class="order-main">
               <p class="order-name">{{ entry.productName }}</p>
               <p class="order-meta">{{ entry.outTradeNo }} · {{ entry.createdAt.slice(0, 16).replace('T', ' ') }}</p>
@@ -286,69 +357,7 @@ function statusLabel(status: Order['status']): string {
         <p v-else class="empty-text">还没有订单。开通后这里能看到支付、权益与售后状态。</p>
       </section>
 
-      <!-- 记忆审核 -->
-      <section class="block">
-        <div class="section-head">
-          <h2>记忆审核</h2>
-          <span class="muted">{{ pendingMemories.length }} 条待确认</span>
-        </div>
-        <div v-if="pendingMemories.length" class="review card">
-          <div v-for="memory in pendingMemories" :key="memory.id" class="review-row">
-            <span class="review-person">{{ memory.personName }}</span>
-            <span class="review-text">{{ memory.content }}</span>
-          </div>
-          <p class="review-note">待确认的记录不参与后续建议，也不触发提醒。</p>
-        </div>
-        <p v-else class="empty-text">没有待确认的记忆，省心。</p>
-      </section>
-
-      <!-- 素材库 -->
-      <section class="block">
-        <div class="section-head">
-          <h2>素材库</h2>
-          <span class="muted">{{ materials.length }} 件</span>
-        </div>
-        <div class="materials">
-          <span v-for="material in materials.slice(0, 4)" :key="material.id" class="material">
-            {{ material.title }}
-          </span>
-        </div>
-      </section>
-
-      <!-- 提醒与展示 -->
-      <section class="block">
-        <h2 class="block-title">提醒与展示</h2>
-        <div class="rows card">
-          <button class="row" @click="toggleRemind">
-            <span>站内提醒</span>
-            <span class="toggle" :class="{ on: remindStation }"><i /></span>
-          </button>
-          <button class="row" @click="toggleAdvice">
-            <span>每天最多 3 条关怀建议</span>
-            <span class="toggle" :class="{ on: dailyAdvice }"><i /></span>
-          </button>
-          <button class="row" @click="agent.openSheet()">
-            <span>与智能体说一句</span>
-            <span class="row-value">打开 →</span>
-          </button>
-        </div>
-        <p class="row-hint">首版仅站内提醒，不承诺应用关闭后的外部触达。</p>
-      </section>
-
-      <!-- 其他 -->
-      <section class="block">
-        <div class="rows card">
-          <button class="row" @click="flash('支付到期不会删除资料；导出与删除在 PRD 后续分期')">
-            <span>数据与隐私</span>
-            <span class="row-value">说明 →</span>
-          </button>
-          <button class="row" @click="flash('问题反馈入口：比赛演示期可直接在群里 @ 我')">
-            <span>帮助与反馈</span>
-            <span class="row-value">联系 →</span>
-          </button>
-        </div>
-        <p class="version">v0.2.0 · PRD V1.2 功能冻结版</p>
-      </section>
+      <p class="version">v0.3.0 · D 版视觉 · PRD V1.2</p>
     </div>
 
     <transition name="fade">
@@ -379,11 +388,11 @@ function statusLabel(status: Order['status']): string {
 
           <div class="sheet-actions">
             <template v-if="order.status === 'PAID'">
-              <button class="btn btn-ghost" @click="closeOrder">完成</button>
+              <button class="btn btn-light btn-block" @click="closeOrder">完成</button>
             </template>
             <template v-else>
-              <button class="btn btn-primary" :disabled="paying" @click="mockPayNow">模拟支付成功</button>
-              <button class="btn btn-ghost" :disabled="paying" @click="pollOrder(order.outTradeNo)">
+              <button class="btn btn-black" :disabled="paying" @click="mockPayNow">模拟支付成功</button>
+              <button class="btn btn-light" :disabled="paying" @click="pollOrder(order.outTradeNo)">
                 {{ paying ? '查询中…' : '我已完成支付' }}
               </button>
             </template>
@@ -407,7 +416,7 @@ function statusLabel(status: Order['status']): string {
           <p class="refund-note">首版不自动判定，提交后由人工审核；未成功交付、重复付款、系统故障可申请。</p>
           <textarea v-model="refundReason" rows="3" maxlength="200" placeholder="说明一下情况，便于审核" />
           <div class="sheet-actions">
-            <button class="btn btn-primary" :disabled="submittingRefund" @click="submitRefund">
+            <button class="btn btn-black btn-block" :disabled="submittingRefund" @click="submitRefund">
               {{ submittingRefund ? '提交中…' : '提交售后申请' }}
             </button>
           </div>
@@ -418,96 +427,88 @@ function statusLabel(status: Order['status']): string {
 </template>
 
 <style scoped>
-.head {
-  padding: 2px 2px 14px;
-}
-
-.account {
+.profile-card {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 15px;
+  gap: 13px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--accent-soft-2);
+  text-align: left;
 }
 
 .avatar {
-  width: 46px;
-  height: 46px;
+  flex: none;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-family: var(--font-serif);
-  font-size: 19px;
-  flex: none;
-}
-
-.nickname {
-  margin: 0;
-  font-size: 15px;
+  background: var(--c-work);
+  color: var(--c-work-ink);
+  font-size: 20px;
   font-weight: 600;
 }
 
-.account-meta {
-  margin: 4px 0 0;
-  font-size: 11px;
+.profile-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nickname {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.profile-sub {
+  font-size: 11.5px;
   color: var(--muted);
+}
+
+.profile-card .chev {
+  color: #b9b9c2;
+  flex: none;
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
   margin-top: 10px;
 }
 
-.stat {
-  padding: 11px 6px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
+.menu {
+  margin-top: 12px;
+  padding: 0 14px;
 }
 
-.stat-value {
-  font-family: var(--font-serif);
-  font-size: 17px;
-}
-
-.stat-label {
-  font-size: 10px;
+.menu-count {
+  font-size: 11.5px;
   color: var(--muted);
+  margin-right: 2px;
+}
+
+.badge {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 10.5px;
+  line-height: 19px;
+  text-align: center;
+  margin-right: 2px;
 }
 
 .block {
   margin-top: 22px;
 }
 
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 0 2px 9px;
-}
-
-.section-head h2,
-.block-title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
-.block-title {
-  padding: 0 2px 9px;
-}
-
-.muted {
-  font-size: 10.5px;
-  color: var(--muted);
+.block .section-head {
+  margin-top: 0;
 }
 
 .skeleton {
@@ -515,12 +516,10 @@ function statusLabel(status: Order['status']): string {
   text-align: center;
   font-size: 11.5px;
   color: var(--muted);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
 }
 
 .service {
-  padding: 15px;
+  padding: 16px;
 }
 
 .service-head {
@@ -532,46 +531,48 @@ function statusLabel(status: Order['status']): string {
 
 .service-name {
   margin: 0;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .service-desc {
-  margin: 4px 0 0;
-  font-size: 10.5px;
+  margin: 5px 0 0;
+  font-size: 11px;
   color: var(--muted);
+  line-height: 1.6;
 }
 
 .service-price {
-  font-family: var(--font-serif);
-  font-size: 21px;
-  color: var(--accent-ink);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .quota-row {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line);
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .quota {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .quota-num {
-  font-family: var(--font-serif);
-  font-size: 30px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1;
-  color: var(--accent-ink);
 }
 
 .quota-label {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -581,36 +582,32 @@ function statusLabel(status: Order['status']): string {
 
 .quota-expire {
   margin: 0;
-  font-size: 10.5px;
-  color: var(--ink-2);
+  font-size: 11px;
+  color: var(--accent-ink);
 }
 
 .quota-trial {
-  margin: 3px 0 0;
-  font-size: 10px;
+  margin: 4px 0 0;
+  font-size: 10.5px;
   color: var(--muted);
 }
 
 .service-note {
   margin: 12px 0 0;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: var(--c-hobby-soft);
-  color: #476a5c;
-  font-size: 10.5px;
+  font-size: 11px;
+  color: var(--muted);
   line-height: 1.6;
 }
 
 .service-btn {
-  width: 100%;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .service-fine {
-  margin: 10px 0 0;
-  font-size: 9.5px;
-  line-height: 1.6;
-  color: #ad9f91;
+  margin: 12px 0 0;
+  font-size: 10.5px;
+  color: var(--muted-2);
+  line-height: 1.7;
 }
 
 .orders {
@@ -620,201 +617,92 @@ function statusLabel(status: Order['status']): string {
 }
 
 .order-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
-  padding: 12px 14px;
-  position: relative;
+  padding: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-main {
+  flex: 1;
+  min-width: 0;
 }
 
 .order-name {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .order-meta {
   margin: 4px 0 0;
-  font-size: 9.5px;
-  color: var(--muted);
-}
-
-.order-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-}
-
-.order-amount {
-  font-family: var(--font-serif);
-  font-size: 15px;
-}
-
-.order-status {
-  font-size: 9.5px;
-  color: #a8783f;
-}
-
-.order-status.paid {
-  color: #476a5c;
-}
-
-.order-refund {
-  grid-column: 1 / -1;
-  justify-self: start;
-  font-size: 10px;
-  color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.empty-text {
-  margin: 2px;
-  font-size: 11px;
-  line-height: 1.7;
-  color: var(--muted);
-}
-
-.review {
-  padding: 12px 14px;
-}
-
-.review-row {
-  display: flex;
-  gap: 8px;
-  padding: 6px 0;
-  font-size: 11.5px;
-  border-bottom: 1px solid var(--line);
-}
-
-.review-person {
-  flex: none;
-  color: var(--accent-ink);
-}
-
-.review-text {
-  color: var(--ink-2);
-  line-height: 1.5;
-}
-
-.review-note {
-  margin: 9px 0 0;
-  font-size: 9.5px;
-  color: var(--muted);
-}
-
-.materials {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.material {
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--ink-2);
-}
-
-.rows {
-  padding: 2px 14px;
-}
-
-.row {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 0;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-
-.row:last-child {
-  border-bottom: none;
-}
-
-.row-value {
   font-size: 10.5px;
   color: var(--muted);
 }
 
-.toggle {
-  width: 34px;
-  height: 20px;
-  border-radius: 999px;
-  background: var(--line-strong);
-  position: relative;
-  transition: background 0.16s ease;
-  flex: none;
+.order-side {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.toggle i {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fffdf8;
-  transition: transform 0.16s ease;
+.order-amount {
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.toggle.on {
-  background: var(--accent);
+.order-status {
+  font-size: 10.5px;
+  color: var(--muted);
 }
 
-.toggle.on i {
-  transform: translateX(14px);
+.order-status.paid {
+  color: var(--ok);
 }
 
-.row-hint {
-  margin: 8px 2px 0;
-  font-size: 9.5px;
-  color: #ad9f91;
+.order-refund {
+  width: 100%;
+  text-align: left;
+  font-size: 11px;
+  color: var(--accent-ink);
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.empty-text {
+  margin: 0;
+  padding: 16px;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  line-height: 1.7;
 }
 
 .version {
-  margin: 16px 0 0;
+  margin: 24px 0 4px;
   text-align: center;
-  font-size: 9.5px;
-  color: #b3a79a;
+  font-size: 10.5px;
+  color: var(--muted-2);
 }
 
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--tab-h) + 16px);
-  transform: translateX(-50%);
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(35, 32, 28, 0.9);
-  color: #fdf8f2;
-  font-size: 11.5px;
-  max-width: 86%;
-  text-align: center;
-  z-index: 30;
-}
-
+/* 弹层 */
 .mask {
   position: absolute;
   inset: 0;
-  background: rgba(35, 30, 26, 0.34);
+  background: rgba(16, 16, 20, 0.34);
   display: flex;
   align-items: flex-end;
-  z-index: 22;
+  z-index: 24;
 }
 
 .sheet {
   width: 100%;
-  background: var(--bg);
-  border-radius: 24px 24px 0 0;
-  padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-radius: 26px 26px 0 0;
+  padding: 18px 18px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
 .sheet-head {
@@ -826,8 +714,9 @@ function statusLabel(status: Order['status']): string {
 
 .sheet-head h3 {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .sheet-close {
@@ -838,16 +727,15 @@ function statusLabel(status: Order['status']): string {
 
 .sheet-rows {
   margin-top: 14px;
-  border-top: 1px solid var(--line);
 }
 
 .sheet-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 9px 0;
-  font-size: 11.5px;
-  color: var(--ink-2);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 12.5px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -855,55 +743,64 @@ function statusLabel(status: Order['status']): string {
   color: var(--muted);
 }
 
-.sheet-row strong {
-  font-family: var(--font-serif);
-  font-size: 16px;
-  color: var(--accent-ink);
-}
-
 .sheet-row code {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink-2);
-}
-
-.ok {
-  color: #476a5c;
-}
-
-.wait {
-  color: #a8783f;
 }
 
 .sheet-actions {
   display: flex;
-  flex-direction: column;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
+}
+
+.sheet-actions .btn {
+  flex: 1;
 }
 
 .sheet-tip {
   margin: 10px 0 0;
+  font-size: 10.5px;
+  color: var(--muted-2);
   text-align: center;
-  font-size: 9.5px;
-  color: #ad9f91;
+  line-height: 1.6;
 }
 
 .refund-note {
-  margin: 12px 0 10px;
-  font-size: 11px;
+  margin: 12px 0;
+  font-size: 11.5px;
   line-height: 1.7;
   color: var(--muted);
 }
 
 .sheet textarea {
   width: 100%;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  padding: 10px;
-  font-size: 12px;
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
   line-height: 1.6;
-  resize: none;
-  outline: none;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.wait {
+  color: var(--accent-ink);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--tab-h) + 28px);
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--btn);
+  color: #fff;
+  font-size: 11.5px;
+  white-space: nowrap;
+  z-index: 30;
 }
 </style>

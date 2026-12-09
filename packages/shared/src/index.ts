@@ -105,6 +105,19 @@ export interface Memory {
 export type ItemStatus = 'pending' | 'done' | 'ignored' | 'cancelled';
 export type ItemSource = 'user' | 'ai' | 'promise';
 
+/**
+ * 事项卡配色（D 版 P01–P06）：按事项内容识别，识别不了回退为「知信蓝」。
+ * birthday = 暖杏 / care = 鼠尾草绿 / work = 知信蓝 / default = 知信蓝（未识别）
+ */
+export type CardTone = 'birthday' | 'care' | 'work' | 'default';
+
+export const CARD_TONE_META: Record<CardTone, { name: string; fill: string; ink: string; swatch: string }> = {
+  birthday: { name: '生日与纪念日', fill: '#F7D9BE', ink: '#7A4A1F', swatch: '#F7D9BE' },
+  care: { name: '关怀与问候', fill: '#D4E5D5', ink: '#35543A', swatch: '#D4E5D5' },
+  work: { name: '工作跟进', fill: '#B9C7F6', ink: '#2B3A7A', swatch: '#B9C7F6' },
+  default: { name: '其他事项', fill: '#E4E8FB', ink: '#3A48C4', swatch: '#E4E8FB' },
+};
+
 export interface PlanItem {
   id: string;
   title: string;
@@ -121,7 +134,32 @@ export interface PlanItem {
   /** AI 建议必须能说明理由，且不可伪装成用户待办 */
   reason?: string;
   note?: string;
+  /** 单卡手动配色（P05）；未设置时按内容识别 */
+  tone?: CardTone;
+  /** 尚未定日期，进入「待安排」而不是日历；date 仅作为创建参考 */
+  undated?: boolean;
   createdAt: string;
+}
+
+/** 事项详情：附带关联人物、生效配色、来源记忆 */
+export interface ItemDetailPayload {
+  item: PlanItem;
+  person: Person | null;
+  tone: CardTone;
+  sourceMemory: Memory | null;
+}
+
+export interface ItemPatchBody {
+  title?: string;
+  date?: string;
+  time?: string | null;
+  allDay?: boolean;
+  personId?: string | null;
+  scope?: Scope;
+  note?: string;
+  tone?: CardTone;
+  undated?: boolean;
+  status?: ItemStatus;
 }
 
 export type HomeScale = 'day' | 'week' | 'month' | 'year';
@@ -337,3 +375,68 @@ export interface HealthPayload {
   ai: 'mock' | 'live';
   billingProvider: 'mock' | 'alipay';
 }
+
+/* ---------------- 搜索（H08） ---------------- */
+
+export type SearchKind = 'all' | 'person' | 'item' | 'memory' | 'material';
+
+export interface SearchPayload {
+  query: string;
+  kind: SearchKind;
+  persons: Person[];
+  items: PlanItem[];
+  memories: (Memory & { personName: string })[];
+  materials: Material[];
+  counts: { persons: number; items: number; memories: number; materials: number };
+}
+
+/* ---------------- 记忆审核（M03） ---------------- */
+
+export interface ReviewPayload {
+  pending: (Memory & { personName: string })[];
+  handled: (Memory & { personName: string })[];
+  counts: { pending: number; handled: number };
+}
+
+/* ---------------- 素材与心愿（M04） / 导入记录（M05） ---------------- */
+
+export interface ImportRecord {
+  id: string;
+  title: string;
+  channel: string;
+  status: 'done' | 'pending';
+  at: string;
+  /** 新增或待确认条数 */
+  added: number;
+  issue?: string;
+}
+
+/* ---------------- 提醒与展示（M02） ---------------- */
+
+export interface AppSettings {
+  /** 首页默认展示：框状日历 / 线状时间轴 */
+  homeLayout: HomeLayout;
+  /** 站内提醒总开关 */
+  remindInApp: boolean;
+  /** 关系关怀建议 */
+  careTips: boolean;
+  /** 每周简报 */
+  weeklyDigest: boolean;
+  /** 卡片配色策略：跟随内容 / 统一知信蓝（P06） */
+  cardPolicy: 'byContent' | 'uniform';
+  /** 表达偏好 */
+  tone: string;
+  contactPreference: string;
+  tags: string[];
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  homeLayout: 'box',
+  remindInApp: true,
+  careTips: true,
+  weeklyDigest: false,
+  cardPolicy: 'byContent',
+  tone: '自然、简短，少用感叹号',
+  contactPreference: '工作日晚上不提醒',
+  tags: ['咖啡', '徒步', '读书'],
+};

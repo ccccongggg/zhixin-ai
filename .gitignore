@@ -40,3 +40,8 @@ tmp/
 # 工作区数据（记忆、会话缓存，不入库）
 .workbuddy/
 sandbox-pay-new.html
+
+# 前端视觉自检产物
+.playwright-cli/
+/*.png
+/*.yaml
