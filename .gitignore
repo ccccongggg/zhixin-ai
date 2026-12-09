@@ -52,3 +52,6 @@ apps/server/data/
 # 参赛交付包产物（本地生成，按需重新打包）
 _deliverables/
 deliverables/
+.public-tunnel.log
+.public-server.log
+.public-web.log
