@@ -54,10 +54,13 @@ function main() {
     },
   };
 
+  // 注意：不能用 shell:true —— Windows 下带换行的 JSON 会被 shell 拆坏
+  // （公钥 PEM 含 \n，shell 会把参数切碎）。直接用绝对路径 + 数组参数。
+  const CLI = 'C:\\Users\\Cccong\\.local\\bin\\alipay-cli.exe';
   const out = execFileSync(
-    'alipay-cli',
+    CLI,
     ['mcp', 'call', 'apprelease.createKeyConfirmPage', '-d', JSON.stringify({ request }), '--json'],
-    { encoding: 'utf8', shell: true },
+    { encoding: 'utf8' },
   );
 
   let payload;
@@ -72,7 +75,8 @@ function main() {
   const result = payload?.resultObj ?? payload;
   console.log('=== 密钥确认页 ===');
   console.log(JSON.stringify(result, null, 2));
-  const url = result?.confirmUrl ?? result?.url ?? result?.keyConfirmUrl ?? result?.formHtml ?? '';
+  const url =
+    result?.confirmPageUrl ?? result?.confirmUrl ?? result?.url ?? result?.keyConfirmUrl ?? '';
   if (url && /^https?:\/\//.test(url)) {
     console.log('\n打开这个链接，点「确认」：');
     console.log(url);
