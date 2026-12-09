@@ -21,7 +21,6 @@
  */
 import { createPrivateKey } from 'node:crypto';
 import { AlipaySdk } from 'alipay-sdk';
-import { config } from '../../../config';
 
 /* ---------------- 配置读取 ---------------- */
 
@@ -96,12 +95,21 @@ function readEnv(key: string): string | undefined {
   return value && value.length > 0 ? value : undefined;
 }
 
-/** 读取运行时支付配置；返回 null 表示该渠道未开通 */
+/**
+ * 读取运行时支付配置；返回 null 表示该渠道未开通。
+ *
+ * 测试密钥优先：`ALIPAY_TEST_PRIVATE_KEY` / `ALIPAY_TEST_PUBLIC_KEY` 存在时覆盖沙箱密钥。
+ * 这对「自签自验」——应用私钥与支付宝公钥本就不是一对，
+ * 本地自测若用应用私钥签通知、再用支付宝公钥验，必然失败，
+ * 那验证的是密钥不匹配而不是验签逻辑。详见 scripts/notify-selftest.ts。
+ */
 export function getAlipayConfig(): AlipayChannelConfig | null {
   const sandbox = readEnv('ALIPAY_SANDBOX_APP_ID') !== undefined;
   const appId = readEnv(sandbox ? 'ALIPAY_SANDBOX_APP_ID' : 'ALIPAY_APP_ID');
-  const privateKeyRaw = trim(readEnv(sandbox ? 'ALIPAY_SANDBOX_PRIVATE_KEY' : 'ALIPAY_PRIVATE_KEY'));
-  const alipayPublicKeyRaw = trim(readEnv(sandbox ? 'ALIPAY_SANDBOX_PUBLIC_KEY' : 'ALIPAY_PUBLIC_KEY'));
+  const privateKeyRaw =
+    readEnv('ALIPAY_TEST_PRIVATE_KEY') ?? trim(readEnv(sandbox ? 'ALIPAY_SANDBOX_PRIVATE_KEY' : 'ALIPAY_PRIVATE_KEY'));
+  const alipayPublicKeyRaw =
+    readEnv('ALIPAY_TEST_PUBLIC_KEY') ?? trim(readEnv(sandbox ? 'ALIPAY_SANDBOX_PUBLIC_KEY' : 'ALIPAY_PUBLIC_KEY'));
   if (!appId || !privateKeyRaw || !alipayPublicKeyRaw) return null;
 
   const normalized = normalizePrivateKey(privateKeyRaw);
