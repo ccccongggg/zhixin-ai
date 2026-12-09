@@ -1,0 +1,39 @@
+:root {
+  /* 底色：暖米白，避免纯白的冰冷感 */
+  --bg: #fbf7f2;
+  --bg-deep: #f2e9de;
+  --surface: #ffffff;
+  --surface-2: #f8f2ea;
+  --line: #ece2d6;
+  --line-strong: #ddcfbf;
+
+  /* 文字 */
+  --ink: #2e2a26;
+  --ink-2: #554d45;
+  --muted: #8b8075;
+
+  /* 主色：陶土橙，克制、不刺激 */
+  --accent: #c4703f;
+  --accent-ink: #8c4a22;
+  --accent-soft: #f7e7da;
+
+  /* 辅助色 */
+  --sage: #6f918a;
+  --sage-soft: #e6efec;
+  --rose-soft: #f6e2df;
+  --sand-soft: #f3e8d6;
+  --cool-soft: #e4ebf2;
+  --ink-soft: #e9e6e2;
+
+  --shadow-1: 0 1px 2px rgba(46, 42, 38, 0.04), 0 10px 28px -16px rgba(46, 42, 38, 0.24);
+  --shadow-2: 0 24px 48px -24px rgba(70, 52, 38, 0.28);
+
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 11px;
+
+  --tab-h: 62px;
+  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+  --font-serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', Georgia, serif;
+}
