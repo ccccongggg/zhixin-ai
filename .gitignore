@@ -60,3 +60,4 @@ deliverables/
 .tunnel3.err
 .public-url.txt
 .public-tunnel.log
+.cloudflare-tunnel.env
