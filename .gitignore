@@ -48,3 +48,7 @@ sandbox-pay-new.html
 
 # 本地数据快照（骨架期单文件存储，不入库）
 apps/server/data/
+
+# 参赛交付包产物（本地生成，按需重新打包）
+_deliverables/
+deliverables/
