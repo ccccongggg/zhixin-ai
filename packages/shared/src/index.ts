@@ -440,3 +440,40 @@ export const DEFAULT_SETTINGS: AppSettings = {
   contactPreference: '工作日晚上不提醒',
   tags: ['咖啡', '徒步', '读书'],
 };
+
+/* ---------------- 站内提醒（PRD V1.2） ---------------- */
+
+/** 提醒种类：生日（提前3天/当天）、待办（提前1小时/到期）、关怀建议（每日≤3条） */
+export type ReminderKind = 'birthday' | 'todo' | 'care';
+
+export interface ReminderItem {
+  id: string;
+  kind: ReminderKind;
+  /** 一句话提醒文案，直接展示 */
+  title: string;
+  /** 补充说明：来源、原因或建议动作 */
+  detail?: string;
+  /** 关联人物（有则展示头像/姓名） */
+  personId?: string;
+  personName?: string;
+  /** 关联事项（有则点击进详情） */
+  itemId?: string;
+  /** 相对时刻标签：今天 / 明天 / 3 天后 / 1 小时后 / 已到期 */
+  when: string;
+  /** 排序权重，越小越靠前 */
+  order: number;
+}
+
+export interface RemindersPayload {
+  today: string;
+  /** 总开关关闭时为 0，且不返回任何提醒 */
+  items: ReminderItem[];
+  counts: {
+    total: number;
+    birthday: number;
+    todo: number;
+    care: number;
+  };
+  /** 关怀建议是否被 careTips 开关关闭 */
+  careEnabled: boolean;
+}

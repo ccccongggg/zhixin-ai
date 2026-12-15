@@ -43,6 +43,7 @@ const PARENT_TAB: Record<string, string> = {
   'item-edit': 'home',
   search: 'home',
   backlog: 'home',
+  reminders: 'me',
   review: 'me',
   materials: 'me',
   imports: 'me',

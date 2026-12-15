@@ -18,6 +18,7 @@ import type {
   PlanItem,
   RefundRequest,
   ReviewPayload,
+  RemindersPayload,
   SearchKind,
   SearchPayload,
   RelationsPayload,
@@ -153,6 +154,8 @@ export const api = {
     request<unknown>(`/api/review/memories/${id}/dismiss`, { method: 'POST' }),
 
   imports: () => request<ImportRecord[]>('/api/imports'),
+
+  reminders: () => request<RemindersPayload>('/api/reminders'),
 
   settings: () => request<AppSettings>('/api/settings'),
 

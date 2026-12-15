@@ -12,6 +12,7 @@ const billing = ref<BillingSummary | null>(null);
 const materials = ref<Material[]>([]);
 const pendingMemories = ref<(Memory & { personName: string })[]>([]);
 const pendingItems = ref<PlanItem[]>([]);
+const reminderCount = ref(0);
 const loading = ref(true);
 const feedback = ref('');
 
@@ -62,18 +63,20 @@ function flash(message: string): void {
 async function load(): Promise<void> {
   loading.value = true;
   try {
-    const [accountData, billingData, materialList, pending, items] = await Promise.all([
+    const [accountData, billingData, materialList, pending, items, remindersData] = await Promise.all([
       api.account(),
       api.billingSummary(),
       api.materials(),
       api.pendingMemories(),
       api.items({ status: 'pending' }),
+      api.reminders(),
     ]);
     account.value = accountData;
     billing.value = billingData;
     materials.value = materialList;
     pendingMemories.value = pending;
     pendingItems.value = items;
+    reminderCount.value = remindersData.counts.total;
   } catch (caught) {
     flash(caught instanceof Error ? caught.message : '加载失败');
   } finally {
@@ -256,6 +259,20 @@ function go(path: string): void {
             </svg>
           </span>
           <span class="row-body"><span class="row-title">导入记录</span></span>
+          <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button class="row-item" @click="go('/reminders')">
+          <span class="row-icon">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <path d="M18 8.5a6 6 0 0 0-12 0c0 6-2.4 7-2.4 7h16.8S18 14.5 18 8.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              <path d="M10 19a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="row-body"><span class="row-title">我的提醒</span></span>
+          <span v-if="reminderCount" class="badge">{{ reminderCount }}</span>
           <svg class="chev" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
             <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
           </svg>

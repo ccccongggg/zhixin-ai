@@ -16,6 +16,7 @@ export const router = createRouter({
     { path: '/backlog', name: 'backlog', component: () => import('../views/BacklogView.vue') },
 
     /* 我的子页（M02–M07） */
+    { path: '/reminders', name: 'reminders', component: () => import('../views/RemindersView.vue') },
     { path: '/me/display', name: 'display', component: () => import('../views/DisplayView.vue') },
     { path: '/me/review', name: 'review', component: () => import('../views/ReviewView.vue') },
     { path: '/me/materials', name: 'materials', component: () => import('../views/MaterialsView.vue') },

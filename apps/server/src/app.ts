@@ -9,6 +9,7 @@ import { healthRoutes } from './modules/health/routes';
 import { homeRoutes } from './modules/home/routes';
 import { itemsRoutes } from './modules/items/routes';
 import { relationsRoutes } from './modules/relations/routes';
+import { reminderRoutes } from './modules/reminders/routes';
 import { reviewRoutes } from './modules/review/routes';
 import { searchRoutes } from './modules/search/routes';
 import { settingsRoutes } from './modules/settings/routes';
@@ -71,6 +72,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(healthRoutes, { prefix: API_PREFIX });
   await app.register(accountRoutes, { prefix: API_PREFIX });
   await app.register(relationsRoutes, { prefix: API_PREFIX });
+  await app.register(reminderRoutes, { prefix: API_PREFIX });
   await app.register(homeRoutes, { prefix: API_PREFIX });
   await app.register(itemsRoutes, { prefix: API_PREFIX });
   await app.register(searchRoutes, { prefix: API_PREFIX });

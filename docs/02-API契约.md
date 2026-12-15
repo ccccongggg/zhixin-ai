@@ -198,3 +198,38 @@ data: {"type":"done","messageId":"0829...","sessionId":"fbcd..."}
 | PATCH | `/api/settings` | 同上，局部更新 |
 
 配色判定（`tone`）规则：单卡 `tone` → `settings.cardPolicy === 'uniform'` 时统一 `default` → `scope === 'work'` → 标题/理由关键词（生日/纪念/礼物 → `birthday`；问候/关心/打电话 → `care`）→ 回退 `default`。前后端必须同规则（`apps/server/src/modules/items/routes.ts` 与 `apps/web/src/utils/itemTone.ts`）。
+
+### 站内提醒（2026-12-10，PRD V1.2 提醒条款）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/reminders` | 三类站内提醒，遵循设置开关；只读，不写库 |
+
+返回 `RemindersPayload`：
+
+```json
+{
+  "today": "2026-12-10",
+  "items": [
+    {
+      "id": "bd-p_lin",
+      "kind": "birthday",
+      "title": "林悦的生日就在明天",
+      "detail": "档案记录生日 12-18 · 她喜欢绿植",
+      "personId": "p_lin",
+      "personName": "林悦",
+      "when": "明天",
+      "order": 20
+    }
+  ],
+  "counts": { "total": 6, "birthday": 1, "todo": 3, "care": 2 },
+  "careEnabled": true
+}
+```
+
+规则：
+- `settings.remindInApp === false` → `items=[]`、各项 count=0（总开关）。
+- 生日：`birthday`（MM-DD）落在今天或未来 3 天（跨年按 MM-DD 比较，跳过已过日期取明年）；`kind='birthday'`。
+- 待办：`status=pending && !undated`，日期为今天且 `time` 落在未来 1 小时内 →「N 分钟后」；今天已过时刻或日期已过 →「已到期」；`kind='todo'`。
+- 关怀建议：`careTips===true` 才生成，按 `lastContactAt` 距今越久优先级越高，最多 3 条；`kind='care'`。
+- 排序：先生日、再待办、再关怀，同类按 `order` 升序；`when` 是展示用相对标签，由服务端按本地日期计算。
