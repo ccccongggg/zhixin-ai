@@ -52,6 +52,8 @@ apps/server/data/
 # 参赛交付包产物（本地生成，按需重新打包）
 _deliverables/
 deliverables/
+# 部署打包目录（含 node_modules 与构建产物，本地生成不入库）
+_deploy/
 .public-tunnel.log
 .public-server.log
 .public-web.log
